@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Battleship</title>
+<meta name="claude:search" content="A playable single-player Battleship game. Fire at a 10 by 10 sea to find and sink five hidden ships, by clicking squares, using arrow keys or typing a row and column. Hits burn, misses splash, and sunk ships surface. It can also reveal the fleet or play itself. Bright teal sea with a coral accent.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira:wght@400;600;700&display=swap">
+<style>
+/* One palette, day at sea: teal water, pale foam, coral fire. Same in both themes. */
+:root{color-scheme:dark;--deep:#04474f;--sea:#0b7a82;--lit:#17a19f;--foam:#e6fbf5;--hit:#ff5a3c;--sun:#ffd166;--hull:#c9d6d5}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--deep);color:var(--foam);font:16px/1.5 Saira,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+main{max-width:1120px;margin:auto;padding:18px 16px 36px;display:grid;gap:18px 32px;grid-template-columns:minmax(0,1fr)}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 18px}
+h1{font:400 clamp(32px,5vw,46px)/1.05 "Saira Stencil One",Impact,sans-serif;margin:0}
+#say{margin:0;font-weight:600;font-size:18px;min-height:1.5em}
+#say.hot{color:var(--sun)}
+.board{width:100%;max-width:min(680px,calc(100vh - 130px));min-width:min(100%,328px);margin-inline:auto;background:#022f36;border-radius:20px;padding:8px 14px 14px 6px;display:grid;grid-template:24px minmax(0,1fr)/24px minmax(0,1fr);box-shadow:0 12px 0 #02262c}
+.nums{display:grid;font-weight:700;font-size:14px;place-items:center;color:#9fd9d2}
+.top{grid-column:2;grid-template-columns:repeat(10,1fr)}.side{grid-template-rows:repeat(10,1fr)}
+.nums b.on{color:var(--sun);transform:scale(1.35)}
+.sea{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--sea)}
+.sea svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cells{position:absolute;inset:0;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(10,1fr)}
+#cells button{border:0;background:none;padding:0;cursor:crosshair;border-radius:8px;touch-action:manipulation}
+#cells button:not([aria-disabled]):hover{background:#ffffff38;box-shadow:inset 0 0 0 2px var(--foam)}
+#cells button[aria-disabled]{cursor:default}
+#cells button:focus-visible{outline-offset:-3px}
+.wave{animation:drift 7s ease-in-out infinite alternate}.wave.b{animation-duration:10s;animation-direction:alternate-reverse}
+@keyframes drift{from{transform:translateX(-26px)}to{transform:translateX(26px)}}
+.pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1) both;transform-box:fill-box;transform-origin:center}
+@keyframes pop{from{transform:scale(.1);opacity:0}}
+.ring{animation:ring .8s ease-out both;transform-box:fill-box;transform-origin:center}
+@keyframes ring{from{transform:scale(.2);opacity:1}to{transform:scale(1.7);opacity:0}}
+.flame{animation:flick .5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes flick{from{transform:scale(.92,.86)}to{transform:scale(1.04,1.12)}}
+.rise{animation:rise .9s ease-out both}@keyframes rise{from{opacity:0}}
+.shake{animation:shake .3s}@keyframes shake{25%{transform:translate(-5px,3px)}50%{transform:translate(5px,-3px)}75%{transform:translate(-3px,-2px)}}
+</style>
+<main>
+<header><h1>Battleship</h1><p id="say" role="status">Sink all 5 ships. Pick a square to fire.</p></header>
+<div class="board" id="housing">
+<div class="nums top" id="cols" aria-hidden="true"></div>
+<div class="nums side" id="rows" aria-hidden="true"></div>
+<div class="sea">
+<svg viewBox="0 0 1000 1000" aria-hidden="true">
+<defs><radialGradient id="g" cx=".3" cy=".2" r="1"><stop offset="0" stop-color="#22b5ac"/><stop offset="1" stop-color="#086a75"/></radialGradient></defs>
+<rect width="1000" height="1000" fill="url(#g)"/><g id="waves"></g>
+<path id="lines" stroke="#e6fbf5" stroke-opacity=".28" stroke-width="2"/>
+<g id="ships"></g><g id="shots"></g></svg>
+<div id="cells" role="group" aria-label="Enemy sea, 10 rows by 10 columns. Arrow keys move, Enter fires."></div>
+</div></div>
+<style>
+aside{display:grid;gap:18px;align-content:start}
+.tally{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0}
+.tally div{display:flex;flex-direction:column-reverse}
+.tally dt{font-size:14px;color:#a9ded8}.tally dd{margin:0;font-weight:700;font-size:32px;line-height:1.1;font-variant-numeric:tabular-nums}
+h2{font-size:18px;margin:0 0 6px}
+#fleet{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+#fleet li{display:grid;grid-template-columns:7em minmax(0,1fr) auto;gap:10px;align-items:center;padding:4px 0}
+#fleet svg{width:100%;max-width:190px;height:34px}
+#fleet li.sunk{color:var(--sun)}#fleet li.sunk svg{opacity:.4}
+#fleet span:last-child{font-size:14px;min-width:3.4em;text-align:right}
+form{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+label{flex:1 1 130px;font-size:14px}
+input{display:block;width:100%;height:46px;font-size:18px;padding:0 12px;border-radius:10px;border:2px solid #6fc5bd;background:#022f36}
+.btn{min-height:46px;padding:0 16px;border-radius:10px;border:2px solid #6fc5bd;background:none;font-weight:600;cursor:pointer}
+.btn:hover{background:#ffffff1f}.btn[aria-pressed=true]{background:var(--foam);color:#04363d}
+.fire{background:var(--hit);border-color:var(--hit);color:#2a0700;font-weight:700}.fire:hover{background:#ff7b61}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+#log{list-style:none;margin:0;padding:0;font-size:15px;color:#c6ece6;min-height:7.5em}
+#log .h{color:var(--sun);font-weight:600}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.6fr) minmax(290px,1fr)}header{grid-column:1/-1}}
+</style>
+<aside>
+<dl class="tally"><div><dt>Guesses</dt><dd id="n">0</dd></div><div><dt>Hits of 17</dt><dd id="h">0</dd></div><div><dt>Best game</dt><dd id="best">–</dd></div></dl>
+<form id="f"><label>Type a guess: row, column<input id="guess" inputmode="text" autocomplete="off" placeholder="3 5"></label><button class="btn fire" id="go">Fire</button></form>
+<section><h2>Enemy fleet</h2><ul id="fleet"></ul></section>
+<div class="acts"><button class="btn" id="new">New game</button><button class="btn" id="peek" aria-pressed="false">Show ships</button><button class="btn" id="bot" aria-pressed="false">Auto-play</button></div>
+<section><h2>Last shots</h2><ul id="log"></ul></section>
+</aside>
+</main>
+<script>
+{
+const SHIPS={Carrier:5,Battleship:4,Cruiser:3,Submarine:3,Destroyer:2},TOTAL=17;
+const $=i=>document.getElementById(i),rnd=n=>Math.floor(Math.random()*n);
+let S,timer=0,cur=0;
+
+// Same placement as the Python version: random direction and spot, retry on overlap.
+function place(){
+  const used=new Set(),out={};
+  for(const [name,len] of Object.entries(SHIPS)){
+    for(;;){
+      const across=rnd(2)===0,r=rnd(across?10:11-len),c=rnd(across?11-len:10);
+      const cells=Array.from({length:len},(_,i)=>across?r*10+c+i:(r+i)*10+c);
+      if(cells.some(x=>used.has(x)))continue;
+      cells.forEach(x=>used.add(x));out[name]={cells,across};break;
+    }
+  }
+  return out;
+}
+const fresh=()=>({ships:place(),shots:[],log:[],peeked:false,peek:false,bot:false});
+const shipAt=x=>Object.keys(SHIPS).find(n=>S.ships[n].cells.includes(x));
+const sunk=n=>S.ships[n].cells.every(x=>S.shots.includes(x));
+const won=()=>Object.keys(SHIPS).every(sunk);
+
+// Ships seen from above, bow to the right, 100 units per square.
+function art(name){
+  const L=SHIPS[name]*100,m=L/2;
+  const hull=(t,b)=>`<path d="M14 ${t+8}Q14 ${t} 24 ${t}H${L-60}Q${L-22} ${t+6} ${L-8} 50Q${L-22} ${b-6} ${L-60} ${b}H24Q14 ${b} 14 ${b-8}Z" fill="#c9d6d5"/><path d="M14 56H${L-10}Q${L-26} ${b-6} ${L-60} ${b}H24Q14 ${b} 14 ${b-8}Z" fill="#93a9aa"/>`;
+  const gun=(x,d)=>`<path d="M${x} 44h${34*d}M${x} 56h${34*d}" stroke="#2b4448" stroke-width="5"/><circle cx="${x}" cy="50" r="15" fill="#4c686b"/><circle cx="${x-3}" cy="46" r="7" fill="#7f9a9b"/>`;
+  const box=(x,w,h)=>`<rect x="${x}" y="${50-h/2}" width="${w}" height="${h}" rx="6" fill="#4c686b"/><rect x="${x+5}" y="${50-h/2+4}" width="${w-10}" height="${h/2-6}" rx="3" fill="#e6f0ee"/>`;
+  if(name==='Carrier')return `<path d="M12 18H${L-70}L${L-12} 34V70L${L-60} 84H12Z" fill="#7f9698"/><path d="M12 60H${L-12}V70L${L-60} 84H12Z" fill="#647d80"/><path d="M30 46H${L-34}" stroke="#ffd166" stroke-width="5" stroke-dasharray="26 16"/><path d="M30 28L${L-120} 28" stroke="#e6fbf5" stroke-width="3"/><rect x="${m}" y="64" width="86" height="16" rx="4" fill="#2b4448"/><rect x="${m+8}" y="66" width="40" height="7" rx="2" fill="#e6f0ee"/>`+[70,130,190].map(x=>`<path d="M${x} 66l26 6l-26 6l6-6z" fill="#e6fbf5"/>`).join('');
+  if(name==='Battleship')return hull(20,80)+gun(70,-1)+box(130,100,36)+`<circle cx="180" cy="50" r="10" fill="#ff5a3c"/>`+gun(262,1)+gun(312,1);
+  if(name==='Cruiser')return hull(25,75)+box(90,80,30)+gun(208,1)+`<circle cx="52" cy="50" r="14" fill="none" stroke="#2b4448" stroke-width="4"/>`;
+  if(name==='Submarine')return `<rect x="12" y="30" width="${L-24}" height="40" rx="20" fill="#3c5a5f"/><path d="M20 38Q24 34 34 34H${L-40}" stroke="#8fb0b1" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M22 22v56" stroke="#2b4448" stroke-width="10" stroke-linecap="round"/><rect x="${m-6}" y="38" width="62" height="24" rx="12" fill="#1f363a"/><circle cx="${m+38}" cy="50" r="5" fill="#ffd166"/>`;
+  return hull(28,72)+box(62,44,26)+`<circle cx="134" cy="50" r="10" fill="#4c686b"/><path d="M134 50h26" stroke="#2b4448" stroke-width="5"/>`;
+}
+const xy=x=>[(x%10)*100,Math.floor(x/10)*100];
+function shipSvg(n,cls){
+  const s=S.ships[n],[x,y]=xy(s.cells[0]);
+  return `<g transform="translate(${x} ${y})${s.across?'':' translate(100 0) rotate(90)'}"><g class="${cls}">${art(n)}</g></g>`;
+}
+function shotSvg(x,now){
+  const [a,b]=xy(x),t=`<g transform="translate(${a+50} ${b+50})">`,ring=now?`<circle class="ring" r="44" fill="none" stroke="#e6fbf5" stroke-width="7"/>`:'';
+  if(!shipAt(x))return t+ring+`<g class="${now?'pop':''}"><ellipse rx="27" ry="21" fill="#e6fbf5" fill-opacity=".28"/><ellipse rx="27" ry="21" fill="none" stroke="#e6fbf5" stroke-width="5"/><ellipse rx="10" ry="7" fill="#e6fbf5"/></g></g>`;
+  return t+ring+`<g class="${now?'pop':''}"><path d="M-36 4L-22-14L-28-32L-8-26L6-40L14-22L36-20L26-2L38 16L18 20L10 38L-6 24L-28 32L-22 14Z" fill="#33120c" fill-opacity=".75"/><g class="flame" style="animation-delay:-${x%7/10}s"><path d="M0-36C6-18 26-10 22 10C19 26 8 30 0 30C-10 30-22 24-22 8C-22-4-12-8-12-20C-6-16-4-14-3-10C1-16 2-26 0-36Z" fill="#ff5a3c"/><path d="M1-10C5 0 13 4 11 15C9 24 4 26 0 26C-6 26-12 22-11 13C-10 6-4 4 1-10Z" fill="#ffd166"/></g></g></g>`;
+}
+function draw(last=-1){
+  const over=won(),hits=S.shots.filter(shipAt).length;
+  const down=Object.keys(SHIPS).filter(sunk),fell=last>=0?shipAt(last):0;
+  $('ships').innerHTML=Object.keys(SHIPS).filter(n=>down.includes(n)||S.peek).map(n=>shipSvg(n,n===fell&&down.includes(n)?'rise':'')).join('');
+  $('shots').innerHTML=S.shots.map(x=>shotSvg(x,x===last)).join('');
+  [...$('cells').children].forEach((b,i)=>{
+    const s=S.shots.includes(i),n=shipAt(i);
+    if(s||over)b.setAttribute('aria-disabled','true');else b.removeAttribute('aria-disabled');
+    b.tabIndex=i===cur?0:-1;
+    b.setAttribute('aria-label',`Row ${Math.floor(i/10)}, column ${i%10}`+(s?n?sunk(n)?`, hit, ${n} sunk`:', hit':', miss':''));
+  });
+  $('n').textContent=S.shots.length;$('h').textContent=hits;
+  $('fleet').innerHTML=Object.entries(SHIPS).map(([n,l])=>`<li class="${down.includes(n)?'sunk':''}"><span>${n}</span><svg viewBox="0 0 500 100" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${art(n)}</svg><span>${down.includes(n)?'Sunk':l+' long'}</span></li>`).join('');
+  $('log').innerHTML=S.log.slice(-5).reverse().map(([t,h])=>`<li class="${h?'h':''}">${t}</li>`).join('')||'<li>No shots yet.</li>';
+  $('peek').setAttribute('aria-pressed',S.peek);$('peek').textContent=S.peek?'Hide ships':'Show ships';
+  $('bot').setAttribute('aria-pressed',S.bot);$('bot').textContent=S.bot?'Stop auto-play':'Auto-play';
+  let b=0;try{b=+localStorage.getItem('battleship-best')||0}catch{}
+  $('best').textContent=b||'–';
+}
+function say(t,hot){$('say').textContent=t;$('say').className=hot?'hot':''}
+function fire(x,byBot){
+  if(won())return say('Game over. Start a new game to play again.');
+  if(S.shots.includes(x))return say('You already guessed that!');
+  if(byBot)S.peeked=true;
+  S.shots.push(x);cur=x;
+  const n=shipAt(x),at=`${Math.floor(x/10)}, ${x%10}`;
+  let t=n?`Hit at ${at}!`:`Miss at ${at}.`;
+  S.log.push([t,!!n]);
+  if(n&&sunk(n)){t=`${byBot?'Auto-play':'You'} sank the ${n}!`;S.log.push([t,true])}
+  if(won()){
+    const c=S.shots.length;
+    t=`${byBot?'Fleet sunk':'You win'}! Game over in ${c} guesses.`;S.bot=false;clearTimeout(timer);
+    if(!S.peeked)try{const b=+localStorage.getItem('battleship-best')||0;if(!b||c<b)localStorage.setItem('battleship-best',c)}catch{}
+  }
+  say(t,!!n);draw(x);
+  if(n){const h=$('housing');h.classList.remove('shake');void h.offsetWidth;h.classList.add('shake')}
+}
+// Auto-play uses only what a player can see: chase open hits, else search a checkerboard.
+function pick(){
+  const free=x=>!S.shots.includes(x),open=S.shots.filter(x=>shipAt(x)&&!sunk(shipAt(x)));
+  const step=(x,d)=>{const y=x+d;return y<0||y>99||(Math.abs(d)===1&&Math.floor(y/10)!==Math.floor(x/10))?-1:y};
+  const near=[],line=[];
+  for(const x of open)for(const d of [1,-1,10,-10]){
+    const y=step(x,d);if(y<0||!free(y))continue;
+    near.push(y);if(open.includes(step(x,-d)))line.push(y);
+  }
+  let from=line.length?line:near;
+  if(!from.length){const all=[...Array(100).keys()].filter(free);from=all.filter(x=>(Math.floor(x/10)+x%10)%2===0);if(!from.length)from=all}
+  return from[rnd(from.length)];
+}
+function loop(){clearTimeout(timer);if(!S.bot||won())return;timer=setTimeout(()=>{if(S.bot&&!won()){fire(pick(),true);loop()}},480)}
+function start(){clearTimeout(timer);S=fresh();cur=0;say('Sink all 5 ships. Pick a square to fire.');draw()}
+
+$('cols').innerHTML=$('rows').innerHTML=[...Array(10).keys()].map(i=>`<b>${i}</b>`).join('');
+$('waves').innerHTML=Array.from({length:14},(_,i)=>`<path class="wave ${i%2?'b':''}" d="M-60 ${40+i*72}${' q25 -16 50 0 t50 0'.repeat(11)}" fill="none" stroke="#e6fbf5" stroke-opacity="${i%2?.1:.17}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${90+i%4*40} ${120+i%3*70}"/>`).join('');
+$('lines').setAttribute('d',Array.from({length:9},(_,i)=>`M${i*100+100} 0V1000M0 ${i*100+100}H1000`).join(''));
+$('cells').innerHTML='<button type="button"></button>'.repeat(100);
+const cells=[...$('cells').children],mark=x=>['cols','rows'].forEach((id,k)=>[...$(id).children].forEach((b,i)=>b.classList.toggle('on',x>=0&&i===(k?Math.floor(x/10):x%10))));
+$('cells').addEventListener('click',e=>{const i=cells.indexOf(e.target);if(i>=0){if(S.bot){S.bot=false;clearTimeout(timer)}fire(i)}});
+$('cells').addEventListener('pointerover',e=>mark(cells.indexOf(e.target)));
+$('cells').addEventListener('pointerleave',()=>mark(-1));
+$('cells').addEventListener('focusin',e=>mark(cells.indexOf(e.target)));
+$('cells').addEventListener('keydown',e=>{
+  const i=cells.indexOf(e.target),r=Math.floor(i/10),c=i%10,m={ArrowRight:[r,c+1],ArrowLeft:[r,c-1],ArrowDown:[r+1,c],ArrowUp:[r-1,c]}[e.key];
+  if(!m)return;e.preventDefault();const [a,b]=m;
+  if(a>=0&&a<10&&b>=0&&b<10){cells[i].tabIndex=-1;cur=a*10+b;cells[cur].tabIndex=0;cells[cur].focus()}
+});
+$('f').addEventListener('submit',e=>{
+  e.preventDefault();const p=$('guess').value.trim().replace(/,/g,' ').split(/\s+/).filter(Boolean);
+  if(p.length!==2)return say('Enter two numbers: row column');
+  if(!p.every(v=>/^[+-]?\d+$/.test(v)))return say('Enter numbers only.');
+  const [r,c]=p.map(Number);
+  if(r<0||r>9||c<0||c>9)return say('Out of bounds: use 0-9.');
+  fire(r*10+c);$('guess').value='';
+});
+$('new').onclick=start;
+$('peek').onclick=()=>{S.peek=!S.peek;if(S.peek&&!won())S.peeked=true;draw()};
+$('bot').onclick=()=>{if(won())start();S.bot=!S.bot;draw();loop()};
+const hot=window.claude?.hot,boot=d=>{if(d?.S?.ships){S=d.S;draw();loop()}else start()};
+hot?.snapshot?.(()=>({S}));
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script></body></html>
