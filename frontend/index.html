@@ -42,6 +42,9 @@ h1{font:400 clamp(32px,5vw,46px)/1.05 "Saira Stencil One",Impact,sans-serif;marg
 .shake{animation:shake .3s}@keyframes shake{25%{transform:translate(-5px,3px)}50%{transform:translate(5px,-3px)}75%{transform:translate(-3px,-2px)}}
 [hidden]{display:none!important}
 #sound{display:inline-flex;align-items:center;gap:8px;align-self:center;white-space:nowrap}#sound[aria-pressed=true] .off,#sound[aria-pressed=false] .on{display:none}
+#bar{order:3;flex:1 0 100%;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px;padding:8px 8px 8px 14px;border-radius:12px;border:2px solid var(--sun)}#bar span{flex:1 1 120px;font-weight:600;line-height:1.3}
+main:has(#bar:not([hidden])) .board.board{max-width:min(680px,calc(100vh - 396px))}
+#meanwhile p{margin-top:8px!important;font-size:15px}
 #own{order:3;flex:1 0 100%;margin-top:10px;min-height:52px;font-size:19px;font-weight:700;background:#6ff5df;border-color:#6ff5df;color:#04363d}
 #own:hover{background:#a5fbec}#own[aria-pressed=true]{background:var(--foam);border-color:var(--foam)}
 #own:disabled{opacity:1;background:none;color:#a9ded8;border:2px dashed #6fc5bd}
@@ -87,12 +90,15 @@ main:has(#own:not([hidden])) .board{max-width:min(680px,calc(100vh - 324px))}
 <h3 id="step2">2. Wait for them to join</h3>
 <p id="waiting" role="status"></p><ul id="here" class="list"></ul>
 <p id="auto"></p><button type="button" class="btn fire" id="early" hidden></button>
+<div id="meanwhile"><h3>Or play right now</h3><button type="button" class="btn" id="vscpu">Play the computer while you wait</button>
+<p>Your invite stays open. When everyone has joined, your game with them opens by itself.</p></div>
 <button type="button" class="btn" id="cancel">Leave game</button></div>
 </dialog>
 <main>
 <header><h1>Battleship</h1><button type="button" class="btn" id="sound" aria-pressed="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="off" d="M17 9.5l5 5M22 9.5l-5 5"/></svg><span>Sound on</span></button><p id="say" role="status">Sink all 5 ships. Pick a square to fire.</p>
 <div id="modes" role="group" aria-label="Who is playing"><button class="btn" data-m="net" id="m-net">Separate devices</button><button class="btn" data-m="turns" id="m-turns">Same screen</button><button class="btn" data-m="cpu" id="m-cpu">Vs computer</button><button class="btn" data-m="solo" id="m-solo">Solo</button></div>
 <ul id="players"></ul>
+<div id="bar" hidden><span id="bartext" role="status"></span><button type="button" class="btn" id="toinvite">Back to invite</button></div>
 <button type="button" class="btn" id="own" aria-pressed="false">My ships</button></header>
 <div class="board" id="housing">
 <div class="nums top" id="cols" aria-hidden="true"></div>
@@ -261,7 +267,7 @@ function draw(last=-1){
   $('third').textContent=multi?'Round':'Best game';
   $('youbox').hidden=mode!=='cpu'&&mode!=='solo';
   $('best').textContent=multi?(g?Math.max(1,...g.players.map(q=>q.shots.length)):'–'):b||'–';
-  $('room').hidden=!net;$('openstart').hidden=!!net;gate();
+  $('room').hidden=!net;$('openstart').hidden=!!net;gate();bar();
   $('chat').hidden=!(mode==='net'&&net&&net.v&&net.v.players.length===net.v.size);
   if(net&&net.v){
     const said=(net.v.chat||[]).map(m=>`<li><b>${esc(m.name)}:</b> ${esc(m.text)}</li>`).join('');
@@ -625,7 +631,10 @@ function got(v){
   if(!net||!v||v.code!==net.code)return;
   const old=net.v;if(old&&v.seq<old.seq)return;
   if(old&&old.seq===v.seq){if(JSON.stringify(old)!==JSON.stringify(v)){net.v=v;if(mode==='net')draw()}return}
-  net.v=v;
+  net.v=v;bar();
+  if(old&&old.players.length<old.size&&v.players.length===v.size&&mode!=='net'){ // everyone is here: leave the computer game
+    setMode('net');say(`${v.players.at(-1).name} joined! ${v.turn===v.you?'Your turn to fire.':`${v.players[v.turn].name} goes first.`}`,true);return;
+  }
   const i=old&&old.players.length===v.players.length?v.players.findIndex((p,k)=>old.players[k]&&p.shots.length>old.players[k].shots.length):-1;
   if(i>=0){
     const x=v.players[i].shots.at(-1),r=result(v,i,x),t=`${i===v.you?'You':v.players[i].name} ${r.text}`;
@@ -688,6 +697,11 @@ async function copyLink(code){
   gate();
 }
 async function share(){try{await navigator.share({title:'Battleship',text:'Play Battleship with me!',url:SITE+'#'+net.code})}catch{}}
+// While the host plays something else, a strip shows that the invite is still open
+function bar(){
+  const v=net&&net.v,on=mode!=='net'&&!!v&&v.players.length<v.size,t=on?`Invite open: ${v.players.length} of ${v.size} here`:'';
+  $('bar').hidden=!on;if($('bartext').textContent!==t)$('bartext').textContent=t;
+}
 // The start screen: stays up until everyone is here
 function gate(ask){
   const d=$('start'),v=net&&net.v,wait=!!net&&(!v||v.players.length<v.size);
@@ -700,6 +714,7 @@ function gate(ask){
     set('step2',net.host?'2. Wait for them to join':"You're in!");
     set('waiting',v?`${n} of ${v.size} players are here.`:'Connecting...');
     set('auto',!v?'':net.host?`The game starts by itself when ${more===1?'1 more player joins':`${more} more players join`}. You fire first. Keep this page open.`:'The game starts by itself when everyone has joined. Keep this page open.');
+    $('meanwhile').hidden=!net.host;
     $('early').hidden=!(net.host&&n>1&&more>0);set('early',`Start now with ${n} players`);
     $('here').innerHTML=v?v.players.map((q,i)=>`<li><b>${esc(q.name)}${i===v.you?' (you)':''}</b></li>`).join(''):'';
   }
@@ -746,6 +761,7 @@ $('chatf').addEventListener('submit',e=>{
   call('chat',{text:t}).then(got).catch(e=>{$('words').value=t;oops(e)});
 });
 $('openstart').onclick=()=>gate(true);$('invite').onclick=()=>copyLink(net.code);$('share').onclick=share;$('joinat').onclick=e=>e.target.select();
+$('vscpu').onclick=()=>setMode('cpu');$('toinvite').onclick=()=>setMode('net');
 $('early').onclick=()=>call('start').then(got).catch(oops);
 $('start').addEventListener('cancel',e=>{if(net)e.preventDefault()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room&&peer&&peer.disconnected&&!peer.destroyed)peer.reconnect()});

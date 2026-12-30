@@ -9,6 +9,9 @@ Play online: https://gmossy.github.io/game-battleship/
 3. The others open the invite link, type a name and press **Join game**.
 4. The game starts by itself when everyone has joined. With 3 or 4 places, the first player can also start early.
 
+While waiting, the first player can play the computer. The invite stays open, and the shared game opens
+by itself when everyone has joined.
+
 The game runs in the browser of the player who started it, so that page must stay open. Rows are
 A to J and columns 1 to 10. There are also modes for one device: vs computer, taking turns, and solo.
 
