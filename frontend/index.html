@@ -385,14 +385,23 @@ let audio=null,out=null,sound=true,pinged=0,fired=-9;
 try{sound=localStorage.getItem('battleship-sound')!=='off'}catch{}
 function wake(){ // browsers only allow sound after a tap, click or key
   if(!sound)return;
-  try{if(!audio){audio=new (window.AudioContext||window.webkitAudioContext)();out=speaker(audio)}if(audio.state!=='running')audio.resume()}catch{}
+  try{
+    if(navigator.audioSession)navigator.audioSession.type='playback'; // iPhones: play even with the silent switch on
+    if(!audio){audio=new (window.AudioContext||window.webkitAudioContext)();out=speaker(audio)}
+    if(audio.state!=='running')audio.resume()}catch{}
 }
 const canHear=()=>sound&&audio&&audio.state==='running'&&!document.hidden;
-function cannonNow(){if(canHear()){fired=audio.currentTime;cannon(audio,out,fired+.01)}}
-function boomNow(sank){ // after your own shot, the explosion follows the gun
-  if(!canHear())return;const t=Math.max(audio.currentTime+.01,fired+.4);boom(audio,out,t);
-  if(sank){boom(audio,out,t+.28,.8);boom(audio,out,t+.62,1)}
+// Phones pause sound when the page was away: wake it first, then play
+function heard(play){
+  if(canHear())return play();
+  if(!sound||!audio||document.hidden)return;
+  const a=audio,since=Date.now();a.resume().then(()=>{if(a===audio&&canHear()&&Date.now()-since<1000)play()}).catch(()=>{});
 }
+function cannonNow(){heard(()=>{fired=audio.currentTime;cannon(audio,out,fired+.01)})}
+function boomNow(sank){heard(()=>{ // after your own shot, the explosion follows the gun
+  const t=Math.max(audio.currentTime+.01,fired+.4);boom(audio,out,t);
+  if(sank){boom(audio,out,t+.28,.8);boom(audio,out,t+.62,1)}
+})}
 function waiting(){ // the game is under way and someone else is taking their turn
   const g=G();if(!g||g.winner!==null||$('start').open)return false;
   return mode==='net'?g.players.length===g.size&&g.turn!==g.you:mode==='cpu'&&(g.turn===1||g.pending);
@@ -405,7 +414,7 @@ for(const e of ['click','keydown','touchend'])addEventListener(e,wake,true);
 function showSound(){$('sound').setAttribute('aria-pressed',sound);$('sound').querySelector('span').textContent=sound?'Sound on':'Sound off'}
 $('sound').onclick=()=>{
   sound=!sound;try{localStorage.setItem('battleship-sound',sound?'on':'off')}catch{}
-  if(sound)wake();else if(audio){audio.close();audio=null;fired=-9} // closing cuts off anything still playing
+  if(sound){wake();boomNow()}else if(audio){audio.close();audio=null;fired=-9} // closing cuts off anything still playing
   showSound();
 };
 showSound();
