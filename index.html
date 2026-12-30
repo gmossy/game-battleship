@@ -2,5 +2,6 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Battleship</title>
-<meta http-equiv="refresh" content="0; url=frontend/">
+<script>location.replace('frontend/?v='+Math.floor(Date.now()/60000)+location.hash)</script><!-- a new address each minute, so browsers fetch the newest game -->
+<noscript><meta http-equiv="refresh" content="0; url=frontend/"></noscript>
 </head><body><p><a href="frontend/">Play Battleship</a></p></body></html>
