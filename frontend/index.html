@@ -58,7 +58,8 @@ h1{font:400 clamp(32px,5vw,46px)/1.05 "Saira Stencil One",Impact,sans-serif;marg
 #start .or{margin:18px 0 8px;font-size:15px;color:#a9ded8}#start.inv #hostbox,#start.inv #codebox{display:none}
 #start .more{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#start .more .btn{padding:0 4px;font-size:15px}
 #err{color:var(--sun);font-weight:600;margin:10px 0 0!important}#err:empty{display:none}
-#waiting{font-size:20px;font-weight:600}#here{margin-bottom:16px}#joinat{overflow-wrap:anywhere;user-select:all;margin:10px 0!important;color:var(--sun)}
+#start h3{font-size:18px;margin:14px 0 8px}#waiting{font-size:18px;font-weight:600;margin-bottom:4px!important}#here{margin-bottom:12px}#joinat{height:50px;font-size:16px;font-weight:600;color:var(--sun);border-color:var(--sun);text-overflow:ellipsis;margin-bottom:8px}
+#copied{color:var(--sun);font-weight:600;margin:8px 0!important}#copied:empty{display:none}#share{margin-bottom:12px}#early{margin-bottom:10px}
 #code{font:400 26px/1 "Saira Stencil One",Impact,sans-serif;letter-spacing:.06em}
 </style>
 <dialog id="start" aria-labelledby="start-h">
@@ -72,8 +73,14 @@ h1{font:400 clamp(32px,5vw,46px)/1.05 "Saira Stencil One",Impact,sans-serif;marg
 <p id="err" role="alert"></p>
 <p class="or">Or play on just this device</p>
 <div class="more"><button type="button" class="btn" data-m="cpu">Vs computer</button><button type="button" class="btn" data-m="turns">Take turns</button><button type="button" class="btn" data-m="solo">Solo</button></div></div>
-<div id="waitbox" hidden><p id="waiting" role="status"></p><ul id="here" class="list"></ul>
-<div id="invitebox"><button type="button" class="btn fire" id="invite">Send invite link</button><p id="joinat"></p><p>Or they can type the game code: <b id="code"></b></p><p>Keep this page open. The game runs on your device.</p></div>
+<div id="waitbox" hidden>
+<div id="invitebox"><h3>1. Send this link to the other players</h3>
+<input id="joinat" readonly aria-label="Invite link"><button type="button" class="btn fire" id="invite">Copy invite link</button>
+<p id="copied" role="status"></p><button type="button" class="btn" id="share">Share it another way</button>
+<p>They can also open the game and type this code: <b id="code"></b></p></div>
+<h3 id="step2">2. Wait for them to join</h3>
+<p id="waiting" role="status"></p><ul id="here" class="list"></ul>
+<p id="auto"></p><button type="button" class="btn fire" id="early" hidden></button>
 <button type="button" class="btn" id="cancel">Leave game</button></div>
 </dialog>
 <main>
@@ -447,7 +454,8 @@ function serve(token,action,b){
     if(!r.on||r.winner!==null||r.turn!==i)throw fail('It is not your turn.',409);
     if(!Number.isInteger(x)||x<0||x>99||me.shots.includes(x))throw fail('Pick another square.',400);
     me.shots.push(x);if(NAMES.every(downOf(me)))r.winner=i;else r.turn=(i+1)%r.size;changed();
-  }else if(action==='rematch'){
+  }else if(action==='start'&&i===0){if(!r.on&&r.players.length>1){deal(r,0);changed()}}
+  else if(action==='rematch'){
     if(r.winner===null)throw fail('This game is still going.',409);
     if(r.players.length<2){r.on=false;r.winner=null;r.turn=0;r.size=2;r.players[0].shots=[];r.players[0].ships={}}
     else deal(r,(r.winner+1)%r.players.length);
@@ -596,7 +604,8 @@ async function enter(button,work){ // start or join, with the button showing pro
   button.textContent=t;$('host').disabled=$('joingo').disabled=false;
 }
 const hostGame=()=>enter($('host'),async()=>{
-  const code=newCode();await listen(code);
+  const code=newCode();copyLink(code); // copy during the click itself, or browsers refuse
+  await listen(code);
   room={code,size:+$('size').value,players:[],on:false,turn:0,winner:null,seq:0};
   const p=seatAt(room,$('me').value);seat({...look(room,p),token:p.token},true);
 });
@@ -605,20 +614,28 @@ const joinGame=()=>enter($('joingo'),async()=>{
   try{seat(await call('join',{code,name:$('me').value}),false)}catch(e){invited('');$('join').value=code;throw e} // show every choice again
 });
 function invited(code){$('start').classList.toggle('inv',!!code);$('join').value=code;$('joingo').classList.toggle('fire',!!code);
-  $('hello').textContent=code?`You're invited to game ${code}. Type your name and join.`:'2 to 4 players, each on their own phone or laptop.'}
-async function invite(){
-  const url=SITE+'#'+net.code,b=$('invite');
-  if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:'Battleship',text:'Play Battleship with me!',url})}catch(e){if(e.name==='AbortError')return}
-  try{await navigator.clipboard.writeText(url);b.textContent='Link copied. Now send it!'}catch{b.textContent='Copy the link below'}
-  setTimeout(()=>{b.textContent='Send invite link'},3000);
+  $('hello').textContent=code?`You're invited to game ${code}. Type your name and join.`:'2 to 4 players, each on their own phone or laptop. Start a game to get a link to send them.'}
+let copied='';
+async function copyLink(code){
+  copied='';
+  try{await navigator.clipboard.writeText(SITE+'#'+code);copied=code}
+  catch{if(net&&net.code===code){$('joinat').select();try{if(document.execCommand('copy'))copied=code}catch{}if(!copied)copied='no'}}
+  gate();
 }
+async function share(){try{await navigator.share({title:'Battleship',text:'Play Battleship with me!',url:SITE+'#'+net.code})}catch{}}
 // The start screen: stays up until everyone is here
 function gate(ask){
   const d=$('start'),v=net&&net.v,wait=!!net&&(!v||v.players.length<v.size);
   $('lobby').hidden=!!net;$('waitbox').hidden=!net;
   if(net){
-    $('waiting').textContent=v?`${v.players.length} of ${v.size} players are here.`:'Connecting...';
-    $('invitebox').hidden=!net.host;$('code').textContent=net.code;$('joinat').textContent=SITE+'#'+net.code;
+    const n=v?v.players.length:0,more=v?v.size-n:0,set=(i,t)=>{if($(i).textContent!==t)$(i).textContent=t};
+    $('invitebox').hidden=!net.host;$('share').hidden=!navigator.share;set('code',net.code);if($('joinat').value!==SITE+'#'+net.code)$('joinat').value=SITE+'#'+net.code;
+    set('invite',copied===net.code?'Copy it again':'Copy invite link');
+    set('copied',copied===net.code?'\u2713 Link copied. Paste it into a text or email.':copied==='no'?'This browser blocked copying. Select the link above and copy it.':'');
+    set('step2',net.host?'2. Wait for them to join':"You're in!");
+    set('waiting',v?`${n} of ${v.size} players are here.`:'Connecting...');
+    set('auto',!v?'':net.host?`The game starts by itself when ${more===1?'1 more player joins':`${more} more players join`}. You fire first. Keep this page open.`:'The game starts by itself when everyone has joined. Keep this page open.');
+    $('early').hidden=!(net.host&&n>1&&more>0);set('early',`Start now with ${n} players`);
     $('here').innerHTML=v?v.players.map((q,i)=>`<li><b>${esc(q.name)}${i===v.you?' (you)':''}</b></li>`).join(''):'';
   }
   if(mode==='net'&&(wait||(ask&&!net))){if(!d.open)d.showModal()}else if(d.open&&(net||mode!=='net'))d.close();
@@ -663,7 +680,8 @@ $('chatf').addEventListener('submit',e=>{
   e.preventDefault();const t=$('words').value.trim();if(!t||!net)return;$('words').value='';
   call('chat',{text:t}).then(got).catch(e=>{$('words').value=t;oops(e)});
 });
-$('openstart').onclick=()=>gate(true);$('invite').onclick=invite;
+$('openstart').onclick=()=>gate(true);$('invite').onclick=()=>copyLink(net.code);$('share').onclick=share;$('joinat').onclick=e=>e.target.select();
+$('early').onclick=()=>call('start').then(got).catch(oops);
 $('start').addEventListener('cancel',e=>{if(net)e.preventDefault()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room&&peer&&peer.disconnected&&!peer.destroyed)peer.reconnect()});
 $('skip').onclick=()=>call('skip').then(got).catch(oops);
