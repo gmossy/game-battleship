@@ -10,4 +10,4 @@ Two separate versions of the same game. They share the rules but do not talk to 
 The visual version runs its game logic in the browser, so it needs no server. It loads its two
 fonts from Google Fonts and falls back to system fonts offline. The best score is kept in the browser.
 
-Online copy (private unless shared): https://claude.ai/artifact/BKVTsyTZjvKkNzMmCLVjdv
+Play online: https://gmossy.github.io/game-battleship/
