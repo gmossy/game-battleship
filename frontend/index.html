@@ -43,13 +43,18 @@ h1{font:400 clamp(32px,5vw,46px)/1.05 "Saira Stencil One",Impact,sans-serif;marg
 [hidden]{display:none!important}
 #sound{display:inline-flex;align-items:center;gap:8px;align-self:center;white-space:nowrap}#sound[aria-pressed=true] .off,#sound[aria-pressed=false] .on{display:none}
 #bar{order:3;flex:1 0 100%;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px;padding:8px 8px 8px 14px;border-radius:12px;border:2px solid var(--sun)}#bar span{flex:1 1 120px;font-weight:600;line-height:1.3}
-main:has(#bar:not([hidden])) .board.board{max-width:min(680px,calc(100vh - 396px))}
+main:has(#bar:not([hidden])) .board.board{max-width:min(680px,calc(100vh - 444px))}
 #meanwhile p{margin-top:8px!important;font-size:15px}
-#own{order:3;flex:1 0 100%;margin-top:10px;min-height:52px;font-size:19px;font-weight:700;background:#6ff5df;border-color:#6ff5df;color:#04363d}
+#own{order:3;flex:1 0 100%;display:flex;align-items:center;justify-content:center;gap:16px;padding:6px 16px;line-height:1.25;text-align:left;margin-top:10px;min-height:52px;font-size:19px;font-weight:700;background:#6ff5df;border-color:#6ff5df;color:#04363d}
 #own:hover{background:#a5fbec}#own[aria-pressed=true]{background:var(--foam);border-color:var(--foam)}
 #own:disabled{opacity:1;background:none;color:#a9ded8;border:2px dashed #6fc5bd}
-main:has(#own:not([hidden])) .board{max-width:min(680px,calc(100vh - 324px))}
-#say{flex:1 0 100%}@media(max-width:899px){#sound{margin-left:auto}}@media(min-width:900px){#say{order:1}#players{order:2}}
+#own svg{width:84px;height:84px;flex:none}#own small{display:block;font-size:15px;font-weight:600}
+main:has(#own:not([hidden])) .board{max-width:min(680px,calc(100vh - 372px))}
+#say{flex:1 0 100%}@media(max-width:899px){#sound{margin-left:auto}}@media(min-width:900px){#say{order:1}#players{order:2}
+header:has(#own:not([hidden])) #players{flex:1 1 0;grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}#own.btn{order:2;flex:0 0 280px;margin:8px 0 0}header:has(#own:not([hidden])) #players,#own.btn{align-self:stretch}
+main:has(#own:not([hidden])) .board{max-width:min(680px,calc(100vh - 262px))}main:has(#bar:not([hidden])) .board.board{max-width:min(680px,calc(100vh - 336px))}}
+@media(max-width:599px){#modes#modes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%}#modes .btn{padding:0 4px;font-size:15px;line-height:1.15}}
+@media(max-width:350px){#modes .btn{font-size:13px}#players[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}#players svg{display:none}}
 #modes{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 .btn{min-height:46px;padding:0 16px;border-radius:10px;border:2px solid #6fc5bd;background:none;font-weight:600;cursor:pointer}
 .btn:hover{background:#ffffff1f}.btn[aria-pressed=true]{background:var(--foam);color:#04363d}
@@ -148,7 +153,7 @@ input,select{display:block;width:100%;height:46px;font-size:18px;padding:0 12px;
 <div id="room" class="set" hidden><h2>Players</h2><ul id="people" class="list"></ul><div class="acts"><button type="button" class="btn" id="skip" hidden>Skip turn</button><button type="button" class="btn" id="leave">Leave game</button></div></div>
 </section>
 <dl class="tally"><div><dt>Guesses</dt><dd id="n">0</dd></div><div><dt>Hits of 17</dt><dd id="h">0</dd></div><div><dt id="third">Best game</dt><dd id="best">–</dd></div></dl>
-<form id="f"><label>Type a square<input id="guess" inputmode="text" autocomplete="off" placeholder="B5"></label><button class="btn fire" id="go">Fire</button></form>
+<form id="f"><label>Type a square<input id="guess" inputmode="text" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="B5"></label><button class="btn fire" id="go">Fire</button></form>
 <section><h2 id="fleetof">Enemy fleet</h2><ul id="fleet"></ul></section>
 <div id="youbox"><label>Your name for the scores<input id="you" maxlength="16" autocomplete="off" placeholder="You"></label></div>
 <section class="set for-cpu"><label>Computer skill<select id="skill"><option value="normal">Normal</option><option value="easy">Easy</option></select></label><p>You and the computer take turns, one shot each. On its turn you see your own fleet. First to sink all 5 ships wins.</p></section>
@@ -236,8 +241,13 @@ function shotSvg(x,now,hit){
 }
 // Which board has your own fleet on it: the one your opponent fires at.
 const fleetAt=g=>mode==='cpu'?1:mode==='net'&&g&&g.players.length===g.size?g.players.findIndex(p=>p.foe===g.players[g.you].id):-1;
+// Your own fleet as a small map, always in view on the My ships button
+const tiny=q=>`<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="8" fill="#0b7a82"/>${NAMES.flatMap(n=>q.ships[n]?q.ships[n].cells:[]).map(x=>`<rect x="${x%10*10+.5}" y="${Math.floor(x/10)*10+.5}" width="9" height="9" rx="2" fill="${q.shots.includes(x)?'#ff5a3c':'#fff'}"/>`).join('')}${q.shots.filter(x=>!q.hits.includes(x)).map(x=>`<circle cx="${x%10*10+5}" cy="${Math.floor(x/10)*10+5}" r="2.5" fill="#bdf3ea"/>`).join('')}</svg>`;
 function draw(last=-1){
-  const g=G(),multi=mode!=='solo',mine0=fleetAt(g),mineUp=own&&mine0>=0,view=mineUp?mine0:g?g.view:0,p=g&&g.players[view]||{name:'',shots:[],hits:[],sunk:[],ships:{}};
+  const g=G(),multi=mode!=='solo',mine0=fleetAt(g),mineUp=own&&mine0>=0,
+    rest=mode==='net'&&mine0>=0&&g.winner===null&&g.view!==g.you, // others are playing: your own fleet stays up
+    view=mineUp||rest?mine0:g?g.view:0,p=g&&g.players[view]||{name:'',shots:[],hits:[],sunk:[],ships:{}};
+  if(g&&view!==g.view)last=-1; // that shot landed on another board
   const over=!g||g.winner!==null,fell=NAMES.find(n=>p.sunk.includes(n)&&p.ships[n].cells.includes(last));
   $('ships').innerHTML=Object.keys(p.ships).filter(n=>SHIPS[n]).map(n=>shipSvg(n,p.ships[n],n===fell?'rise':'')).join('');
   $('shots').innerHTML=p.shots.map(x=>shotSvg(x,x===last,p.hits.includes(x))).join('');
@@ -248,11 +258,12 @@ function draw(last=-1){
     b.tabIndex=i===cur?0:-1;
     b.setAttribute('aria-label',at(i)+(s?p.hits.includes(i)?n?`, hit, ${n} sunk`:', hit':', miss':'')+(mine0>=0&&view===mine0&&!n&&NAMES.some(k=>p.ships[k]?.cells.includes(i))?`, your ${NAMES.find(k=>p.ships[k]?.cells.includes(i))}`:''));
   });
-  $('housing').classList.toggle('wait',!mine&&!over&&!mineUp);
   const home=mine0>=0&&view===mine0;
+  $('housing').classList.toggle('wait',!mine&&!over&&!home);
   $('cells').setAttribute('aria-label',home?'Your own sea, 10 rows by 10 columns.':'Enemy sea, 10 rows by 10 columns. Arrow keys move, Enter fires.');
-  $('own').textContent=mineUp?'Back to enemy sea':mine0>=0&&g.view===mine0?'Showing your ships now':'My ships';$('own').setAttribute('aria-pressed',mineUp);
-  $('own').hidden=mine0<0;$('own').disabled=mine0>=0&&g.view===mine0; // the board already shows your fleet
+  if(mine0>=0){const q=g.players[mine0];$('own').innerHTML=`${tiny(q)}<span>${mineUp?'Back to enemy sea':home?'Showing your ships now':'My ships'}<small>${q.hits.length} of ${TOTAL} hit</small></span>`}
+  $('own').setAttribute('aria-pressed',mineUp);
+  $('own').hidden=mine0<0;$('own').disabled=home&&!mineUp; // the board already shows your fleet
   $('n').textContent=p.shots.length;$('h').textContent=p.hits.length;
   $('fleet').innerHTML=Object.entries(SHIPS).map(([n,l])=>{const d=p.sunk.includes(n);return `<li class="${d?'sunk':''}"><span>${n}</span><svg viewBox="0 0 500 100" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${art(n)}</svg><span>${d?'Sunk':l+' long'}</span></li>`}).join('');
   $('log').innerHTML=(g?g.log:[]).slice(-5).reverse().map(([t,h])=>`<li class="${h?'h':''}">${esc(t)}</li>`).join('')||'<li>No shots yet.</li>';
@@ -261,7 +272,7 @@ function draw(last=-1){
   // Whose turn it is, on every card, in the player list and in the tab title.
   const live=multi&&g&&g.winner===null&&(mode!=='net'||g.players.length===g.size),me=mode==='cpu'?0:mode==='net'&&g?g.you:-1;
   const turn=i=>!live?'':i===g.view?(i===me?'Your turn':mode==='cpu'?"Computer's turn":'Playing now'):i===(g.view+1)%g.players.length?(i===me?"You're next":'Next'):'Waiting';
-  document.title=mode==='net'&&live?(g.view===me?'Your turn - Battleship':`${p.name}'s turn - Battleship`):'Battleship';
+  document.title=mode==='net'&&live?(g.view===me?'Your turn - Battleship':`${g.players[g.view].name}'s turn - Battleship`):'Battleship';
   // Scoreboard: one small sea per player.
   $('players').hidden=!multi||!g;
   if(g)$('players').dataset.n=g.players.length;
@@ -291,7 +302,9 @@ function canFire(){
   const g=games[mode];return g.winner===null&&!g.pending&&!(mode==='cpu'&&(own||g.turn===1));
 }
 function say(t,hot){$('say').textContent=t;$('say').className=hot?'hot':''}
-function shake(sank){boomNow(sank);const h=$('housing');h.classList.remove('shake');void h.offsetWidth;h.classList.add('shake')}
+function shake(sank){boomNow(sank);const h=$('housing'),g=G();h.classList.remove('shake');
+  if(mode==='net'&&g&&g.winner===null&&g.view!==g.you&&g.view!==fleetAt(g))return; // the hit was on someone else's board
+  void h.offsetWidth;h.classList.add('shake')}
 function prompt(){
   if(mode==='solo')return say('Sink all 5 ships. Pick a square to fire.');
   if(mode==='cpu'){const g=games.cpu;return g.winner!==null?say(g.winner?'The computer wins!':'You win!',true):say(g.turn?'The computer is aiming at your fleet.':'Your turn. Pick a square to fire.',!g.turn)}
@@ -324,6 +337,7 @@ function fire(x,byBot){
     if(mode==='solo'&&!g.peeked)try{const b=+localStorage.getItem('battleship-best')||0;if(!b||c<b)localStorage.setItem('battleship-best',c)}catch{}
   }else if(mode!=='solo'){g.pending=true;clearTimeout(timer);timer=setTimeout(pass,1400)}
   say(t,r.hit);draw(x);if(r.hit)shake(r.sank);
+  if(g.winner!==null&&!(mode==='solo'&&byBot))endNow(!byBot);
 }
 function pass(){ // the next player's sea comes up
   const g=games[mode];if(!g||!g.pending)return;
@@ -377,6 +391,18 @@ function ping(c,out,t){
     o.connect(fade(c,t+d,v,1.2)).connect(out);o.start(t+d);o.stop(t+d+1.3);
   });
 }
+function blow(c,out,t,secs,from,to,peak,bright){ // one brass or horn note
+  const g=c.createGain(),lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=bright;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+.04);g.gain.setValueAtTime(peak,t+secs*.7);g.gain.exponentialRampToValueAtTime(.0001,t+secs);
+  for(const k of [1,1.007]){const o=c.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(from*k,t);o.frequency.setValueAtTime(from*k,t+secs*.35);o.frequency.exponentialRampToValueAtTime(to*k,t+secs);o.connect(lp);o.start(t);o.stop(t+secs+.05)}
+  lp.connect(g).connect(out);
+}
+function fanfare(c,out,t){ // the winner: three quick notes, then a held chord
+  [[0,.16,392],[.17,.16,392],[.34,.16,392],[.52,1.3,523.25],[.52,1.3,659.25],[.52,1.3,783.99]].forEach(([d,n,f])=>blow(c,out,t+d,n,f,f,.16,3200));
+}
+function horn(c,out,t){ // the losers: a ship's horn that sags as she goes down
+  for(const f of [165,196]){blow(c,out,t,.9,f,f*.94,.22,900);blow(c,out,t+1.05,2.3,f*.94,f*.5,.22,800)}
+}
 function speaker(c){const k=c.createDynamicsCompressor();k.threshold.value=-8;k.ratio.value=12;k.attack.value=.002;
   const g=c.createGain(),w=c.createWaveShaper();g.gain.value=.4; // rounds off the loudest peaks, so big explosions don't crackle
   w.curve=Float32Array.from({length:1025},(_,i)=>Math.tanh(4*(i/512-1)));k.connect(g).connect(w).connect(c.destination);return k}
@@ -402,6 +428,7 @@ function boomNow(sank){heard(()=>{ // after your own shot, the explosion follows
   const t=Math.max(audio.currentTime+.01,fired+.4);boom(audio,out,t);
   if(sank){boom(audio,out,t+.28,.8);boom(audio,out,t+.62,1)}
 })}
+function endNow(won){heard(()=>{(won?fanfare:horn)(audio,out,Math.max(audio.currentTime,fired+.4)+1.6)})} // once the explosions die down
 function waiting(){ // the game is under way and someone else is taking their turn
   const g=G();if(!g||g.winner!==null||$('start').open)return false;
   return mode==='net'?g.players.length===g.size&&g.turn!==g.you:mode==='cpu'&&(g.turn===1||g.pending);
@@ -660,9 +687,10 @@ function got(v){
     if(v.winner!==null)record(v,'net');
     if(mode!=='net')return;
     if(v.winner===null)say(t,r.hit);else prompt();
-    draw(x);if(r.hit)shake(r.sank);return;
+    draw(x);if(r.hit)shake(r.sank);if(v.winner!==null)endNow(v.winner===v.you);return;
   }
   if(old&&old.winner!==null&&v.winner===null){net.log=[];own=false;clearTimeout(hold);hold=0}
+  if(old&&old.winner===null&&v.winner!==null&&mode==='net')endNow(v.winner===v.you); // the others left
   if(!hold){net.view=v.winner??v.turn;if(mode==='net'){prompt();draw()}}
 }
 async function poll(){ // also tells the starting player's device that this one is still here
@@ -759,6 +787,12 @@ $('cells').addEventListener('keydown',e=>{
   const i=cells.indexOf(e.target),r=Math.floor(i/10),c=i%10,m={ArrowRight:[r,c+1],ArrowLeft:[r,c-1],ArrowDown:[r+1,c],ArrowUp:[r-1,c]}[e.key];
   if(!m)return;e.preventDefault();const [a,b]=m;
   if(a>=0&&a<10&&b>=0&&b<10){cells[i].tabIndex=-1;cur=a*10+b;cells[cur].tabIndex=0;cells[cur].focus()}
+});
+// Only a square fits in the box: one letter A-J, then a number 1-10
+const square=t=>(t.toUpperCase().replace(/[^A-Z0-9]/g,'').match(/^[A-J](10|[1-9])?/)||[''])[0];
+$('guess').addEventListener('input',e=>{
+  const t=e.target.value,ok=square(t);if(t===ok)return;
+  e.target.value=ok;if(ok!==t.toUpperCase().replace(/[\s,]/g,'')&&canFire())say('Type a letter A to J, then a number 1 to 10.');
 });
 $('f').addEventListener('submit',e=>{
   e.preventDefault();const p=$('guess').value.trim().match(/^([a-z])[\s,]*(\d+)$/i);
