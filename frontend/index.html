@@ -19,7 +19,7 @@ header{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 18px}
 h1{font:400 clamp(32px,5vw,46px)/1.05 "Saira Stencil One",Impact,sans-serif;margin:0}
 #say{margin:0;font-weight:600;font-size:18px;min-height:1.5em}
 #say.hot{color:var(--sun)}
-.board{align-self:start;width:100%;max-width:min(680px,calc(100vh - 235px));min-width:min(100%,328px);margin-inline:auto;background:#022f36;border-radius:20px;padding:8px 14px 14px 6px;display:grid;grid-template:24px minmax(0,1fr)/24px minmax(0,1fr);box-shadow:0 12px 0 #02262c}
+.board{align-self:start;width:100%;max-width:min(680px,calc(100vh - 262px));min-width:min(100%,328px);margin-inline:auto;background:#022f36;border-radius:20px;padding:8px 14px 14px 6px;display:grid;grid-template:24px minmax(0,1fr)/24px minmax(0,1fr);box-shadow:0 12px 0 #02262c}
 .nums{display:grid;font-weight:700;font-size:14px;align-items:center;justify-items:center;color:#9fd9d2}
 .top{grid-column:2;grid-template-columns:repeat(10,1fr)}.side{grid-template-rows:repeat(10,1fr)}
 .nums b.on{color:var(--sun);transform:scale(1.35)}
@@ -41,6 +41,8 @@ h1{font:400 clamp(32px,5vw,46px)/1.05 "Saira Stencil One",Impact,sans-serif;marg
 .rise{animation:rise .9s ease-out both}@keyframes rise{from{opacity:0}}
 .shake{animation:shake .3s}@keyframes shake{25%{transform:translate(-5px,3px)}50%{transform:translate(5px,-3px)}75%{transform:translate(-3px,-2px)}}
 [hidden]{display:none!important}
+#sound{display:inline-flex;align-items:center;gap:8px;align-self:center;white-space:nowrap}#sound[aria-pressed=true] .off,#sound[aria-pressed=false] .on{display:none}
+#say{flex:1 0 100%}@media(max-width:899px){#sound{margin-left:auto}}@media(min-width:900px){#say{order:1}#players{order:2}}
 #modes{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 .btn{min-height:46px;padding:0 16px;border-radius:10px;border:2px solid #6fc5bd;background:none;font-weight:600;cursor:pointer}
 .btn:hover{background:#ffffff1f}.btn[aria-pressed=true]{background:var(--foam);color:#04363d}
@@ -84,7 +86,7 @@ h1{font:400 clamp(32px,5vw,46px)/1.05 "Saira Stencil One",Impact,sans-serif;marg
 <button type="button" class="btn" id="cancel">Leave game</button></div>
 </dialog>
 <main>
-<header><h1>Battleship</h1><p id="say" role="status">Sink all 5 ships. Pick a square to fire.</p>
+<header><h1>Battleship</h1><button type="button" class="btn" id="sound" aria-pressed="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="off" d="M17 9.5l5 5M22 9.5l-5 5"/></svg><span>Sound on</span></button><p id="say" role="status">Sink all 5 ships. Pick a square to fire.</p>
 <div id="modes" role="group" aria-label="Who is playing"><button class="btn" data-m="net" id="m-net">Separate devices</button><button class="btn" data-m="turns" id="m-turns">Same screen</button><button class="btn" data-m="cpu" id="m-cpu">Vs computer</button><button class="btn" data-m="solo" id="m-solo">Solo</button></div>
 <ul id="players"></ul></header>
 <div class="board" id="housing">
@@ -271,7 +273,7 @@ function canFire(){
   const g=games[mode];return g.winner===null&&!g.pending&&!(mode==='cpu'&&(own||g.turn===1));
 }
 function say(t,hot){$('say').textContent=t;$('say').className=hot?'hot':''}
-function shake(){const h=$('housing');h.classList.remove('shake');void h.offsetWidth;h.classList.add('shake')}
+function shake(sank){boomNow(sank);const h=$('housing');h.classList.remove('shake');void h.offsetWidth;h.classList.add('shake')}
 function prompt(){
   if(mode==='solo')return say('Sink all 5 ships. Pick a square to fire.');
   if(mode==='cpu'){const g=games.cpu;return g.winner!==null?say(g.winner?'The computer wins!':'You win!',true):say(g.turn?'The computer is aiming at your fleet.':'Your turn. Pick a square to fire.',!g.turn)}
@@ -303,7 +305,7 @@ function fire(x,byBot){
     v=G();if(mode!=='solo'||!g.peeked)record(v);
     if(mode==='solo'&&!g.peeked)try{const b=+localStorage.getItem('battleship-best')||0;if(!b||c<b)localStorage.setItem('battleship-best',c)}catch{}
   }else if(mode!=='solo'){g.pending=true;clearTimeout(timer);timer=setTimeout(pass,1400)}
-  say(t,r.hit);draw(x);if(r.hit)shake();
+  say(t,r.hit);draw(x);if(r.hit)shake(r.sank);
 }
 function pass(){ // the next player's sea comes up
   const g=games[mode];if(!g||!g.pending)return;
@@ -330,6 +332,52 @@ function pick(who=0,easy=false){
   return from[rnd(from.length)];
 }
 function loop(){clearTimeout(timer);if(mode!=='solo'||!games.solo.bot)return;timer=setTimeout(()=>{if(mode==='solo'&&games.solo.bot){fire(pick(),true);loop()}},480)}
+
+// Sounds, made here rather than loaded: loud explosions, a quiet sonar ping
+/*sfx*/
+function noise(c,secs){
+  const b=c.createBuffer(1,c.sampleRate*secs,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const n=c.createBufferSource();n.buffer=b;return n;
+}
+function fade(c,t,peak,secs){const g=c.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+secs);return g}
+function boom(c,out,t,size=1){
+  const crack=noise(c,.12),hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=1200;crack.connect(hp).connect(fade(c,t,.7*size,.11)).connect(out);crack.start(t);
+  const roar=noise(c,2),lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(2600,t);lp.frequency.exponentialRampToValueAtTime(90,t+1.6);
+  roar.connect(lp).connect(fade(c,t,1.8*size,1.9)).connect(out);roar.start(t);
+  const thump=c.createOscillator();thump.frequency.setValueAtTime(130,t);thump.frequency.exponentialRampToValueAtTime(32,t+.6);
+  thump.connect(fade(c,t,1.2*size,.9)).connect(out);thump.start(t);thump.stop(t+1);
+}
+function ping(c,out,t){
+  [[0,.08],[.42,.03],[.84,.012]].forEach(([d,v])=>{ // the ping and two fading echoes
+    const o=c.createOscillator();o.type='sine';o.frequency.setValueAtTime(1480,t+d);o.frequency.exponentialRampToValueAtTime(1400,t+d+1.1);
+    o.connect(fade(c,t+d,v,1.2)).connect(out);o.start(t+d);o.stop(t+d+1.3);
+  });
+}
+function speaker(c){const k=c.createDynamicsCompressor();k.threshold.value=-8;k.ratio.value=12;k.attack.value=.002;
+  const g=c.createGain(),w=c.createWaveShaper();g.gain.value=.4; // rounds off the loudest peaks, so big explosions don't crackle
+  w.curve=Float32Array.from({length:1025},(_,i)=>Math.tanh(4*(i/512-1)));k.connect(g).connect(w).connect(c.destination);return k}
+/*end sfx*/
+let audio=null,out=null,sound=true,pinged=0;
+try{sound=localStorage.getItem('battleship-sound')!=='off'}catch{}
+function wake(){ // browsers only allow sound after a tap, click or key
+  if(!sound)return;
+  try{if(!audio){audio=new (window.AudioContext||window.webkitAudioContext)();out=speaker(audio)}if(audio.state!=='running')audio.resume()}catch{}
+}
+const canHear=()=>sound&&audio&&audio.state==='running'&&!document.hidden;
+function boomNow(sank){
+  if(!canHear())return;const t=audio.currentTime+.01;boom(audio,out,t);
+  if(sank){boom(audio,out,t+.28,.8);boom(audio,out,t+.62,1)}
+}
+function playing(){const g=G();return !!g&&g.winner===null&&!$('start').open&&(mode!=='net'||g.players.length===g.size)}
+setInterval(()=>{if(canHear()&&playing()&&Date.now()-pinged>5000){pinged=Date.now();ping(audio,out,audio.currentTime+.01)}},500);
+for(const e of ['click','keydown','touchend'])addEventListener(e,wake,true);
+function showSound(){$('sound').setAttribute('aria-pressed',sound);$('sound').querySelector('span').textContent=sound?'Sound on':'Sound off'}
+$('sound').onclick=()=>{
+  sound=!sound;try{localStorage.setItem('battleship-sound',sound?'on':'off')}catch{}
+  if(sound){pinged=0;wake()}else if(audio){audio.close();audio=null} // closing cuts off anything still playing
+  showSound();
+};
+showSound();
 
 // Names for same-screen play
 const count=()=>+$('count').value,typed=i=>$('p'+i).value.trim().slice(0,16)||`Player ${i+1}`;
@@ -569,7 +617,7 @@ function got(v){
     if(v.winner!==null)record(v,'net');
     if(mode!=='net')return;
     if(v.winner===null)say(t,r.hit);else prompt();
-    draw(x);if(r.hit)shake();return;
+    draw(x);if(r.hit)shake(r.sank);return;
   }
   if(old&&old.winner!==null&&v.winner===null){net.log=[];own=false;clearTimeout(hold);hold=0}
   if(!hold){net.view=v.winner??v.turn;if(mode==='net'){prompt();draw()}}

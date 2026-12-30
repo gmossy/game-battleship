@@ -26,3 +26,4 @@ There is no server of our own. Devices connect directly with [PeerJS](https://pe
 service introduces them. If a network blocks that, encrypted messages go through the free public
 MQTT broker at broker.emqx.io. Both libraries load from jsDelivr, and fonts from Google Fonts.
 Scores are kept in each browser.
+Sounds are generated in the browser, so there are no audio files.
