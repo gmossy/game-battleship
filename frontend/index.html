@@ -89,6 +89,7 @@ input,select{display:block;width:100%;height:46px;font-size:18px;padding:0 12px;
 @media(min-width:900px){main{grid-template-columns:minmax(0,1.6fr) minmax(290px,1fr)}header{grid-column:1/-1}}
 </style>
 <aside>
+<button type="button" class="btn for-cpu" id="own" aria-pressed="false">My ships</button>
 <section class="set for-net" hidden>
 <div id="offline" class="set"><h2>Play on separate devices</h2><p>This needs the small game server that comes with the project. In its folder, run <code>python3 backend/server.py</code>, then open the address it prints on each device.</p></div>
 <div id="onlinebox" class="set">
@@ -130,6 +131,7 @@ const SHIPS={Carrier:5,Battleship:4,Cruiser:3,Submarine:3,Destroyer:2},NAMES=Obj
 const $=i=>document.getElementById(i),rnd=n=>Math.floor(Math.random()*n);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
 let mode='cpu',timer=0,cur=0,hold=0;
+let own=false; // against the computer: looking at your own fleet
 const games={};            // cpu, turns and solo: played in this page
 let net=null,online=false,home=''; // separate devices: played through backend/server.py
 
@@ -184,7 +186,7 @@ function shotSvg(x,now,hit){
   return t+ring+`<g class="${now?'pop':''}"><path d="M-36 4L-22-14L-28-32L-8-26L6-40L14-22L36-20L26-2L38 16L18 20L10 38L-6 24L-28 32L-22 14Z" fill="#33120c" fill-opacity=".75"/><g class="flame" style="animation-delay:-${x%7/10}s"><path d="M0-36C6-18 26-10 22 10C19 26 8 30 0 30C-10 30-22 24-22 8C-22-4-12-8-12-20C-6-16-4-14-3-10C1-16 2-26 0-36Z" fill="#ff5a3c"/><path d="M1-10C5 0 13 4 11 15C9 24 4 26 0 26C-6 26-12 22-11 13C-10 6-4 4 1-10Z" fill="#ffd166"/></g></g></g>`;
 }
 function draw(last=-1){
-  const g=G(),multi=mode!=='solo',p=g&&g.players[g.view]||{name:'',shots:[],hits:[],sunk:[],ships:{}};
+  const g=G(),multi=mode!=='solo',mineUp=own&&mode==='cpu',view=mineUp?1:g?g.view:0,p=g&&g.players[view]||{name:'',shots:[],hits:[],sunk:[],ships:{}};
   const over=!g||g.winner!==null,fell=NAMES.find(n=>p.sunk.includes(n)&&p.ships[n].cells.includes(last));
   $('ships').innerHTML=Object.keys(p.ships).filter(n=>SHIPS[n]).map(n=>shipSvg(n,p.ships[n],n===fell?'rise':'')).join('');
   $('shots').innerHTML=p.shots.map(x=>shotSvg(x,x===last,p.hits.includes(x))).join('');
@@ -193,13 +195,17 @@ function draw(last=-1){
     const s=p.shots.includes(i),n=NAMES.find(n=>p.sunk.includes(n)&&p.ships[n].cells.includes(i));
     if(s||!mine)b.setAttribute('aria-disabled','true');else b.removeAttribute('aria-disabled');
     b.tabIndex=i===cur?0:-1;
-    b.setAttribute('aria-label',at(i)+(s?p.hits.includes(i)?n?`, hit, ${n} sunk`:', hit':', miss':''));
+    b.setAttribute('aria-label',at(i)+(s?p.hits.includes(i)?n?`, hit, ${n} sunk`:', hit':', miss':'')+(mode==='cpu'&&view===1&&!n&&NAMES.some(k=>p.ships[k].cells.includes(i))?`, your ${NAMES.find(k=>p.ships[k].cells.includes(i))}`:''));
   });
-  $('housing').classList.toggle('wait',!mine&&!over);
+  $('housing').classList.toggle('wait',!mine&&!over&&!mineUp);
+  const home=mode==='cpu'&&view===1;
+  $('cells').setAttribute('aria-label',home?'Your own sea, 10 rows by 10 columns.':'Enemy sea, 10 rows by 10 columns. Arrow keys move, Enter fires.');
+  $('own').textContent=mineUp?'Back to enemy sea':'My ships';$('own').setAttribute('aria-pressed',mineUp);
+  $('own').disabled=mode==='cpu'&&g.view===1; // the board already shows your fleet
   $('n').textContent=p.shots.length;$('h').textContent=p.hits.length;
   $('fleet').innerHTML=Object.entries(SHIPS).map(([n,l])=>{const d=p.sunk.includes(n);return `<li class="${d?'sunk':''}"><span>${n}</span><svg viewBox="0 0 500 100" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${art(n)}</svg><span>${d?'Sunk':l+' long'}</span></li>`}).join('');
   $('log').innerHTML=(g?g.log:[]).slice(-5).reverse().map(([t,h])=>`<li class="${h?'h':''}">${esc(t)}</li>`).join('')||'<li>No shots yet.</li>';
-  $('fleetof').textContent=mode==='cpu'?(g.view?'Your fleet':'Enemy fleet'):multi&&p.name?`Ships ${p.name} must sink`:'Enemy fleet';
+  $('fleetof').textContent=mode==='cpu'?(view?'Your fleet':'Enemy fleet'):multi&&p.name?`Ships ${p.name} must sink`:'Enemy fleet';
   // Whose turn it is, on every card, in the player list and in the tab title.
   const live=multi&&g&&g.winner===null&&(mode!=='net'||g.players.length===g.size),me=mode==='cpu'?0:mode==='net'&&g?g.you:-1;
   const turn=i=>!live?'':i===g.view?(i===me?'Your turn':mode==='cpu'?"Computer's turn":'Playing now'):i===(g.view+1)%g.players.length?(i===me?"You're next":'Next'):'Waiting';
@@ -227,7 +233,7 @@ function draw(last=-1){
 }
 function canFire(){
   if(mode==='net')return !!(net&&net.v&&!net.busy&&!hold&&net.v.winner===null&&net.v.players.length===net.v.size&&net.v.turn===net.v.you);
-  const g=games[mode];return g.winner===null&&!g.pending&&!(mode==='cpu'&&g.turn===1);
+  const g=games[mode];return g.winner===null&&!g.pending&&!(mode==='cpu'&&(own||g.turn===1));
 }
 function say(t,hot){$('say').textContent=t;$('say').className=hot?'hot':''}
 function shake(){const h=$('housing');h.classList.remove('shake');void h.offsetWidth;h.classList.add('shake')}
@@ -250,6 +256,7 @@ function fire(x,byBot){
   const g=games[mode],p=g.players[g.turn];
   if(g.winner!==null)return say('Game over. Start a new game to play again.');
   if(g.pending||(mode==='cpu'&&g.turn===1&&!byBot))return;
+  if(own&&mode==='cpu'&&!byBot)return say('These are your ships. Tap Back to enemy sea to fire.');
   if(p.shots.includes(x))return say('You already guessed that!');
   if(byBot)g.peeked=true;
   p.shots.push(x);if(mode!=='cpu'||!byBot)cur=x;
@@ -265,7 +272,7 @@ function fire(x,byBot){
 }
 function pass(){ // the next player's sea comes up
   const g=games[mode];if(!g||!g.pending)return;
-  g.pending=false;g.turn=g.view=(g.turn+1)%g.players.length;
+  g.pending=false;if(g.turn===1)own=false;g.turn=g.view=(g.turn+1)%g.players.length;
   prompt();draw();think();
 }
 function think(){ // the computer's turn
@@ -296,7 +303,7 @@ function fields(){for(let i=0;i<4;i++)$('p'+i).parentElement.hidden=i>=count()}
 function newTurns(first=0){if(mode==='turns')clearTimeout(timer);games.turns=fresh(names(),first)}
 function start(){
   if(mode==='net')return api('rematch',{}).then(got).catch(oops);
-  clearTimeout(timer);cur=0;
+  clearTimeout(timer);cur=0;own=false;
   if(mode==='solo')games.solo=fresh(['You']);
   else if(mode==='cpu')games.cpu=fresh(['You','Computer'],games.cpu&&games.cpu.winner===0?1:0);
   else{const g=games.turns,w=g?g.winner:null;newTurns(w===null?0:(w+1)%count())}
@@ -304,7 +311,7 @@ function start(){
 }
 function setMode(m){
   if(m===mode)return;
-  games.solo&&(games.solo.bot=false);clearTimeout(timer);clearTimeout(hold);hold=0;mode=m;
+  games.solo&&(games.solo.bot=false);clearTimeout(timer);clearTimeout(hold);hold=0;own=false;mode=m;
   if(net&&net.v)net.view=net.v.turn;
   if(m!=='net'&&!games[m]){start();return}
   if(m!=='net')pass();
@@ -415,12 +422,14 @@ $('f').addEventListener('submit',e=>{
   if(!p)return say('Enter a letter and a number, such as B5.');
   const r=p[1].toUpperCase().charCodeAt(0)-65,c=p[2]-1;
   if(r>9||c<0||c>9)return say('Out of bounds: use A-J and 1-10.');
+  if(own){own=false;draw()} // typing a square always means the enemy sea
   if(!canFire()&&G().winner===null)return;
   fire(r*10+c);$('guess').value='';
 });
 $('modes').addEventListener('click',e=>e.target.dataset.m&&setMode(e.target.dataset.m));
 $('count').onchange=()=>{fields();if(games.turns.players.every(p=>!p.shots.length)||games.turns.winner!==null){newTurns();prompt();draw()}else say('The new number of players starts with the next game.')};
 for(let i=0;i<4;i++)$('p'+i).oninput=()=>{const p=games.turns.players[i];if(p){p.name=typed(i);if(!games.turns.pending)prompt();draw()}};
+$('own').onclick=()=>{own=!own;draw();if(own)say(`Your fleet. The computer has hit ${G().players[1].hits.length} of ${TOTAL}.`);else if(!games.cpu.pending)prompt();else say('')};
 $('new').onclick=start;
 $('peek').onclick=()=>{const s=games.solo;s.peek=!s.peek;if(s.peek&&s.winner===null)s.peeked=true;draw()};
 $('bot').onclick=()=>{if(games.solo.winner!==null)start();games.solo.bot=!games.solo.bot;draw();loop()};
