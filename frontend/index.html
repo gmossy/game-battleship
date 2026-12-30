@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Battleship</title>
-<meta name="claude:search" content="A playable Battleship game: one player against the computer, two to four taking turns on one screen, or on separate devices with its own small server. Fire at a 10 by 10 sea to find and sink five hidden ships, by clicking squares, using arrow keys or typing one such as B5. Hits burn, misses splash, and sunk ships surface. It keeps scores with a leaderboard and game history. Bright teal sea with a coral accent.">
+<meta name="claude:search" content="A playable Battleship game: one player against the computer, two to six taking turns on one screen, or each on their own phone or laptop from an invite link. Fire at a 10 by 10 sea to find and sink five hidden ships, by clicking squares, using arrow keys or typing one such as B5. Hits burn, misses splash, and sunk ships surface. It keeps scores with a leaderboard and game history. Bright teal sea with a coral accent.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira:wght@400;600;700&display=swap">
 <style>
@@ -58,6 +58,13 @@ main:has(#own:not([hidden])) .board{max-width:min(680px,calc(100vh - 324px))}
 #players li.on{background:var(--sun);color:#04363d}
 #players svg{width:54px;flex:none}#players b,#players span{display:block;font-size:14px;line-height:1.3}#players em{display:inline-block;font-style:normal;font-weight:700;font-size:14px;line-height:1.3;color:#a9ded8}#players .on em{background:var(--hit);color:#2a0700;padding:1px 8px;border-radius:6px}
 #players b{font-size:17px;overflow-wrap:anywhere}
+#players:is([data-n="5"],[data-n="6"]) svg{display:none}
+@media(max-width:599px){ /* three or more players: small cards, so the board stays in view */
+#players:not([data-n="1"],[data-n="2"]){grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#players[data-n="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#players:not([data-n="1"],[data-n="2"]) :is(svg,span:last-child){display:none}
+#players:not([data-n="1"],[data-n="2"]) li{padding:6px 8px}#players:not([data-n="1"],[data-n="2"]) li div{width:100%}
+#players:not([data-n="1"],[data-n="2"]) b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#players:not([data-n="1"],[data-n="2"]) .on em{padding:0 6px}}
 .board.wait #cells button{cursor:wait}
 #start{width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:0;border-radius:20px;padding:24px;background:#022f36;color:var(--foam)}
 #start::backdrop{background:#02262ce0}
@@ -67,15 +74,15 @@ main:has(#own:not([hidden])) .board{max-width:min(680px,calc(100vh - 324px))}
 #start .or{margin:18px 0 8px;font-size:15px;color:#a9ded8}#start.inv #hostbox,#start.inv #codebox{display:none}
 #start .more{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#start .more .btn{padding:0 4px;font-size:15px}
 #err{color:var(--sun);font-weight:600;margin:10px 0 0!important}#err:empty{display:none}
-#start h3{font-size:18px;margin:14px 0 8px}#waiting{font-size:18px;font-weight:600;margin-bottom:4px!important}#here{margin-bottom:12px}#joinat{height:50px;font-size:16px;font-weight:600;color:var(--sun);border-color:var(--sun);text-overflow:ellipsis;margin-bottom:8px}
+#start h3{font-size:18px;margin:14px 0 8px}#waiting{font-size:18px;font-weight:600;margin-bottom:4px!important}#here{margin-bottom:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}#joinat{height:50px;font-size:16px;font-weight:600;color:var(--sun);border-color:var(--sun);text-overflow:ellipsis;margin-bottom:8px}
 #copied{color:var(--sun);font-weight:600;margin:8px 0!important}#copied:empty{display:none}#share{margin-bottom:12px}#early{margin-bottom:10px}
 #code{font:400 26px/1 "Saira Stencil One",Impact,sans-serif;letter-spacing:.06em}
 </style>
 <dialog id="start" aria-labelledby="start-h">
 <h2 id="start-h">Battleship</h2>
-<div id="lobby"><p id="hello">2 to 4 players, each on their own phone or laptop.</p>
+<div id="lobby"><p id="hello">2 to 6 players, each on their own phone or laptop.</p>
 <label>Your name<input id="me" maxlength="16" autocomplete="off" placeholder="Name"></label>
-<div id="hostbox"><label>How many players<select id="size"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+<div id="hostbox"><label>How many players<select id="size"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select></label>
 <button type="button" class="btn fire" id="host">Start a game</button>
 <p class="or">Got a code from someone?</p></div>
 <form id="joinf"><label id="codebox">Game code<input id="join" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABCDE"></label><button class="btn" id="joingo">Join game</button></form>
@@ -145,7 +152,7 @@ input,select{display:block;width:100%;height:46px;font-size:18px;padding:0 12px;
 <section><h2 id="fleetof">Enemy fleet</h2><ul id="fleet"></ul></section>
 <div id="youbox"><label>Your name for the scores<input id="you" maxlength="16" autocomplete="off" placeholder="You"></label></div>
 <section class="set for-cpu"><label>Computer skill<select id="skill"><option value="normal">Normal</option><option value="easy">Easy</option></select></label><p>You and the computer take turns, one shot each. On its turn you see your own fleet. First to sink all 5 ships wins.</p></section>
-<section class="set for-turns"><h2>Players</h2><label>How many<select id="count"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label><div class="names"><label>Player 1<input id="p0" maxlength="16" autocomplete="off" placeholder="Player 1"></label><label>Player 2<input id="p1" maxlength="16" autocomplete="off" placeholder="Player 2"></label><label>Player 3<input id="p2" maxlength="16" autocomplete="off" placeholder="Player 3"></label><label>Player 4<input id="p3" maxlength="16" autocomplete="off" placeholder="Player 4"></label></div><p>Everyone has their own hidden fleet to sink, one shot per turn. First to sink all 5 ships wins.</p></section>
+<section class="set for-turns"><h2>Players</h2><label>How many<select id="count"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select></label><div class="names"><label>Player 1<input id="p0" maxlength="16" autocomplete="off" placeholder="Player 1"></label><label>Player 2<input id="p1" maxlength="16" autocomplete="off" placeholder="Player 2"></label><label>Player 3<input id="p2" maxlength="16" autocomplete="off" placeholder="Player 3"></label><label>Player 4<input id="p3" maxlength="16" autocomplete="off" placeholder="Player 4"></label><label>Player 5<input id="p4" maxlength="16" autocomplete="off" placeholder="Player 5"></label><label>Player 6<input id="p5" maxlength="16" autocomplete="off" placeholder="Player 6"></label></div><p>Everyone has their own hidden fleet to sink, one shot per turn. First to sink all 5 ships wins.</p></section>
 <div class="acts"><button class="btn" id="new">New game</button><button class="btn for-solo" id="peek" aria-pressed="false">Show ships</button><button class="btn for-solo" id="bot" aria-pressed="false">Auto-play</button></div>
 <section><h2>Last shots</h2><ul id="log"></ul></section>
 </aside>
@@ -257,6 +264,7 @@ function draw(last=-1){
   document.title=mode==='net'&&live?(g.view===me?'Your turn - Battleship':`${p.name}'s turn - Battleship`):'Battleship';
   // Scoreboard: one small sea per player.
   $('players').hidden=!multi||!g;
+  if(g)$('players').dataset.n=g.players.length;
   if(multi&&g)$('players').innerHTML=g.players.map((q,i)=>`<li class="${i===g.view?'on':''}"${live&&i===g.view?' aria-current="true"':''}><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="8" fill="#0b7a82"/>${q.shots.map(x=>`<rect x="${x%10*10+1}" y="${Math.floor(x/10)*10+1}" width="8" height="8" rx="2" fill="${q.hits.includes(x)?'#ff5a3c':'#e6fbf5'}" ${q.hits.includes(x)?'':'opacity=".55"'}/>`).join('')}</svg><div><b>${esc(q.name)}${mode==='net'&&i===g.you?' (you)':''}</b>${live?`<em>${turn(i)}</em>`:''}<span>${g.winner===i?'Winner!':`${q.hits.length} of ${TOTAL} hits`}</span><span>${q.sunk.length} of 5 sunk, ${points(q,g.winner===i)} pts</span></div></li>`).join('');
   document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
   for(const m of ['cpu','solo','turns','net'])document.querySelectorAll('.for-'+m).forEach(e=>e.hidden=m!==mode);
@@ -405,7 +413,7 @@ showSound();
 // Names for same-screen play
 const count=()=>+$('count').value,typed=i=>$('p'+i).value.trim().slice(0,16)||`Player ${i+1}`;
 const names=()=>[...Array(count()).keys()].map(typed);
-function fields(){for(let i=0;i<4;i++)$('p'+i).parentElement.hidden=i>=count()}
+function fields(){for(let i=0;i<6;i++)$('p'+i).parentElement.hidden=i>=count()}
 function newTurns(first=0){if(mode==='turns')clearTimeout(timer);games.turns=fresh(names(),first)}
 function start(){
   if(mode==='net')return call('rematch').then(got).catch(oops);
@@ -688,7 +696,7 @@ const joinGame=()=>enter($('joingo'),async()=>{
   try{seat(await call('join',{code,name:$('me').value}),false)}catch(e){invited('');$('join').value=code;throw e} // show every choice again
 });
 function invited(code){$('start').classList.toggle('inv',!!code);$('join').value=code;$('joingo').classList.toggle('fire',!!code);
-  $('hello').textContent=code?`You're invited to game ${code}. Type your name and join.`:'2 to 4 players, each on their own phone or laptop. Start a game to get a link to send them.'}
+  $('hello').textContent=code?`You're invited to game ${code}. Type your name and join.`:'2 to 6 players, each on their own phone or laptop. Start a game to get a link to send them.'}
 let copied='';
 async function copyLink(code){
   copied='';
@@ -749,7 +757,7 @@ $('f').addEventListener('submit',e=>{
 });
 $('modes').addEventListener('click',e=>{const m=e.target.dataset.m;if(!m)return;setMode(m);if(m==='net')gate(!net)});
 $('count').onchange=()=>{fields();if(games.turns.players.every(p=>!p.shots.length)||games.turns.winner!==null){newTurns();prompt();draw()}else say('The new number of players starts with the next game.')};
-for(let i=0;i<4;i++)$('p'+i).oninput=()=>{const p=games.turns.players[i];if(p){p.name=typed(i);if(!games.turns.pending)prompt();draw()}};
+for(let i=0;i<6;i++)$('p'+i).oninput=()=>{const p=games.turns.players[i];if(p){p.name=typed(i);if(!games.turns.pending)prompt();draw()}};
 $('own').onclick=()=>{own=!own;draw();if(own){const q=G().players[fleetAt(G())];say(`Your fleet. ${mode==='cpu'?'The computer':q.name} has hit ${q.hits.length} of ${TOTAL}.`)}else if(mode==='cpu'&&games.cpu.pending)say('');else prompt()};
 $('new').onclick=start;
 $('peek').onclick=()=>{const s=games.solo;s.peek=!s.peek;if(s.peek&&s.winner===null)s.peeked=true;draw()};
@@ -787,7 +795,7 @@ function boot(d){
     if(s&&s.code&&(!link||link===s.code)){net={code:s.code,token:s.token,host:!!s.host,v:null,view:0,log:[],busy:false};room=s.host?s.room:null;if(room)listen(room.code).catch(()=>{});poll();gate();return}}catch{}
   invited(link);gate(true);
 }
-hot?.snapshot?.(()=>({games,mode:mode==='net'?'turns':mode,skill:$('skill').value,count:count(),names:[0,1,2,3].map(i=>$('p'+i).value)}));
+hot?.snapshot?.(()=>({games,mode:mode==='net'?'turns':mode,skill:$('skill').value,count:count(),names:[0,1,2,3,4,5].map(i=>$('p'+i).value)}));
 hot?.ready?hot.ready(boot):boot(hot?.data);
 }
 </script></body></html>

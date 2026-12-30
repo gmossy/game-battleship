@@ -4,10 +4,10 @@ Play online: https://gmossy.github.io/game-battleship/
 
 ## Playing on separate devices
 
-1. One player opens the link, types a name, picks 2 to 4 players and presses **Start a game**.
+1. One player opens the link, types a name, picks 2 to 6 players and presses **Start a game**.
 2. The invite link is copied automatically. They paste it into a text or email to the others.
 3. The others open the invite link, type a name and press **Join game**.
-4. The game starts by itself when everyone has joined. With 3 or 4 places, the first player can also start early.
+4. The game starts by itself when everyone has joined. With 3 or more places, the first player can also start early.
 
 While waiting, the first player can play the computer. The invite stays open, and the shared game opens
 by itself when everyone has joined.
