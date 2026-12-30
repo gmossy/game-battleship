@@ -53,20 +53,32 @@ h1{font:400 clamp(32px,5vw,46px)/1.05 "Saira Stencil One",Impact,sans-serif;marg
 #start{width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:0;border-radius:20px;padding:24px;background:#022f36;color:var(--foam)}
 #start::backdrop{background:#02262ce0}
 #start h2{font:400 34px/1.1 "Saira Stencil One",Impact,sans-serif;margin:0 0 6px}#start p{margin:0 0 16px}
-#start button{display:block;width:100%;margin-top:10px;padding:10px 16px;text-align:left}
-#start button span{display:block;font-size:14px;font-weight:400}
-#start .fire{font-size:26px;line-height:1.2;padding:16px;text-align:center}#start .fire span{font-size:16px;font-weight:600}
+#start label{display:block;margin-bottom:10px}#start form{display:block}
+#start .btn{display:block;width:100%}#start .btn.fire{font-size:22px;min-height:56px}
+#start .or{margin:18px 0 8px;font-size:15px;color:#a9ded8}#start.inv #hostbox,#start.inv #codebox{display:none}
+#start .more{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#start .more .btn{padding:0 4px;font-size:15px}
+#err{color:var(--sun);font-weight:600;margin:10px 0 0!important}#err:empty{display:none}
+#waiting{font-size:20px;font-weight:600}#here{margin-bottom:16px}#joinat{overflow-wrap:anywhere;user-select:all;margin:10px 0!important;color:var(--sun)}
+#code{font:400 26px/1 "Saira Stencil One",Impact,sans-serif;letter-spacing:.06em}
 </style>
 <dialog id="start" aria-labelledby="start-h">
 <h2 id="start-h">Battleship</h2>
-<p>Tap a square on the sea to fire. Sink all 5 ships to win.</p>
-<button type="button" class="btn fire" data-m="cpu" autofocus>Play now<span>You against the computer</span></button>
-<button type="button" class="btn" data-m="turns">Same screen<span>2 to 4 players take turns on this device</span></button>
-<button type="button" class="btn" data-m="solo">Solo<span>Find the ships on your own</span></button>
+<div id="lobby"><p id="hello">2 to 4 players, each on their own phone or laptop.</p>
+<label>Your name<input id="me" maxlength="16" autocomplete="off" placeholder="Name"></label>
+<div id="hostbox"><label>How many players<select id="size"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+<button type="button" class="btn fire" id="host">Start a game</button>
+<p class="or">Got a code from someone?</p></div>
+<form id="joinf"><label id="codebox">Game code<input id="join" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABCDE"></label><button class="btn" id="joingo">Join game</button></form>
+<p id="err" role="alert"></p>
+<p class="or">Or play on just this device</p>
+<div class="more"><button type="button" class="btn" data-m="cpu">Vs computer</button><button type="button" class="btn" data-m="turns">Take turns</button><button type="button" class="btn" data-m="solo">Solo</button></div></div>
+<div id="waitbox" hidden><p id="waiting" role="status"></p><ul id="here" class="list"></ul>
+<div id="invitebox"><button type="button" class="btn fire" id="invite">Send invite link</button><p id="joinat"></p><p>Or they can type the game code: <b id="code"></b></p><p>Keep this page open. The game runs on your device.</p></div>
+<button type="button" class="btn" id="cancel">Leave game</button></div>
 </dialog>
 <main>
 <header><h1>Battleship</h1><p id="say" role="status">Sink all 5 ships. Pick a square to fire.</p>
-<div id="modes" role="group" aria-label="Who is playing"><button class="btn" data-m="cpu" id="m-cpu">Vs computer</button><button class="btn" data-m="turns" id="m-turns">Same screen</button><button class="btn" data-m="net" id="m-net">Separate devices</button><button class="btn" data-m="solo" id="m-solo">Solo</button></div>
+<div id="modes" role="group" aria-label="Who is playing"><button class="btn" data-m="net" id="m-net">Separate devices</button><button class="btn" data-m="turns" id="m-turns">Same screen</button><button class="btn" data-m="cpu" id="m-cpu">Vs computer</button><button class="btn" data-m="solo" id="m-solo">Solo</button></div>
 <ul id="players"></ul></header>
 <div class="board" id="housing">
 <div class="nums top" id="cols" aria-hidden="true"></div>
@@ -85,6 +97,7 @@ aside{display:grid;gap:18px;align-content:start}
 .tally div{display:flex;flex-direction:column-reverse}
 .tally dt{font-size:14px;color:#a9ded8}.tally dd{margin:0;font-weight:700;font-size:32px;line-height:1.1;font-variant-numeric:tabular-nums}
 h2{font-size:18px;margin:0 0 6px}
+#said{list-style:none;margin:0 0 8px;padding:0;overflow-wrap:anywhere}#said:empty{display:none}#said b{color:var(--sun)}
 #fleet{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 #fleet li{display:grid;grid-template-columns:7em minmax(0,1fr) auto;gap:10px;align-items:center;padding:4px 0}
 #fleet svg{width:100%;max-width:190px;height:34px}
@@ -102,15 +115,12 @@ input,select{display:block;width:100%;height:46px;font-size:18px;padding:0 12px;
 @media(min-width:900px){main{grid-template-columns:minmax(0,1.6fr) minmax(290px,1fr)}header{grid-column:1/-1}}
 </style>
 <aside>
-<button type="button" class="btn for-cpu" id="own" aria-pressed="false">My ships</button>
+<button type="button" class="btn" id="own" aria-pressed="false">My ships</button>
+<section id="chat" hidden><h2>Chat</h2><ul id="said" aria-live="polite"></ul><form id="chatf"><label>Message<input id="words" maxlength="100" autocomplete="off" enterkeyhint="send" placeholder="Good shot!"></label><button class="btn">Send</button></form></section>
 <section class="set for-net" hidden>
-<div id="offline" class="set"><h2>Play on separate devices</h2><p>This needs the small game server that comes with the project. In its folder, run <code>python3 backend/server.py</code>, then open the address it prints on each device.</p></div>
-<div id="onlinebox" class="set">
-<div id="lobby" class="set"><label>Your name<input id="me" maxlength="16" autocomplete="off" placeholder="Name"></label>
-<form id="joinf"><label>Game code<input id="join" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABCDE"></label><button class="btn fire" id="joingo">Join</button></form>
-<form onsubmit="return false"><label>Or start one, players<select id="size"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label><button type="button" class="btn" id="host">Start a game</button></form></div>
-<div id="room" class="set" hidden><p>Game code</p><div id="code"></div><p>Others open <b id="joinat"></b> and enter this code.</p><ul id="people" class="list"></ul><div class="acts"><button type="button" class="btn" id="skip" hidden>Skip turn</button><button type="button" class="btn" id="leave">Leave game</button></div></div>
-</div></section>
+<button type="button" class="btn fire" id="openstart">Start or join a game</button>
+<div id="room" class="set" hidden><h2>Players</h2><ul id="people" class="list"></ul><div class="acts"><button type="button" class="btn" id="skip" hidden>Skip turn</button><button type="button" class="btn" id="leave">Leave game</button></div></div>
+</section>
 <dl class="tally"><div><dt>Guesses</dt><dd id="n">0</dd></div><div><dt>Hits of 17</dt><dd id="h">0</dd></div><div><dt id="third">Best game</dt><dd id="best">–</dd></div></dl>
 <form id="f"><label>Type a square<input id="guess" inputmode="text" autocomplete="off" placeholder="B5"></label><button class="btn fire" id="go">Fire</button></form>
 <section><h2 id="fleetof">Enemy fleet</h2><ul id="fleet"></ul></section>
@@ -143,10 +153,10 @@ th:first-child,td:first-child{text-align:left;overflow-wrap:anywhere}thead th{fo
 const SHIPS={Carrier:5,Battleship:4,Cruiser:3,Submarine:3,Destroyer:2},NAMES=Object.keys(SHIPS),TOTAL=17;
 const $=i=>document.getElementById(i),rnd=n=>Math.floor(Math.random()*n);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
-let mode='cpu',timer=0,cur=0,hold=0;
+let mode='net',timer=0,cur=0,hold=0;
 let own=false; // against the computer: looking at your own fleet
 const games={};            // cpu, turns and solo: played in this page
-let net=null,online=false,home=''; // separate devices: played through backend/server.py
+let net=null; // separate devices
 
 // Same placement as the Python version: random direction and spot, retry on overlap.
 function place(){
@@ -198,8 +208,10 @@ function shotSvg(x,now,hit){
   if(!hit)return t+ring+`<g class="${now?'pop':''}"><ellipse rx="27" ry="21" fill="#e6fbf5" fill-opacity=".28"/><ellipse rx="27" ry="21" fill="none" stroke="#e6fbf5" stroke-width="5"/><ellipse rx="10" ry="7" fill="#e6fbf5"/></g></g>`;
   return t+ring+`<g class="${now?'pop':''}"><path d="M-36 4L-22-14L-28-32L-8-26L6-40L14-22L36-20L26-2L38 16L18 20L10 38L-6 24L-28 32L-22 14Z" fill="#33120c" fill-opacity=".75"/><g class="flame" style="animation-delay:-${x%7/10}s"><path d="M0-36C6-18 26-10 22 10C19 26 8 30 0 30C-10 30-22 24-22 8C-22-4-12-8-12-20C-6-16-4-14-3-10C1-16 2-26 0-36Z" fill="#ff5a3c"/><path d="M1-10C5 0 13 4 11 15C9 24 4 26 0 26C-6 26-12 22-11 13C-10 6-4 4 1-10Z" fill="#ffd166"/></g></g></g>`;
 }
+// Which board has your own fleet on it: the one your opponent fires at.
+const fleetAt=g=>mode==='cpu'?1:mode==='net'&&g&&g.players.length===g.size?g.players.findIndex(p=>p.foe===g.players[g.you].id):-1;
 function draw(last=-1){
-  const g=G(),multi=mode!=='solo',mineUp=own&&mode==='cpu',view=mineUp?1:g?g.view:0,p=g&&g.players[view]||{name:'',shots:[],hits:[],sunk:[],ships:{}};
+  const g=G(),multi=mode!=='solo',mine0=fleetAt(g),mineUp=own&&mine0>=0,view=mineUp?mine0:g?g.view:0,p=g&&g.players[view]||{name:'',shots:[],hits:[],sunk:[],ships:{}};
   const over=!g||g.winner!==null,fell=NAMES.find(n=>p.sunk.includes(n)&&p.ships[n].cells.includes(last));
   $('ships').innerHTML=Object.keys(p.ships).filter(n=>SHIPS[n]).map(n=>shipSvg(n,p.ships[n],n===fell?'rise':'')).join('');
   $('shots').innerHTML=p.shots.map(x=>shotSvg(x,x===last,p.hits.includes(x))).join('');
@@ -208,17 +220,18 @@ function draw(last=-1){
     const s=p.shots.includes(i),n=NAMES.find(n=>p.sunk.includes(n)&&p.ships[n].cells.includes(i));
     if(s||!mine)b.setAttribute('aria-disabled','true');else b.removeAttribute('aria-disabled');
     b.tabIndex=i===cur?0:-1;
-    b.setAttribute('aria-label',at(i)+(s?p.hits.includes(i)?n?`, hit, ${n} sunk`:', hit':', miss':'')+(mode==='cpu'&&view===1&&!n&&NAMES.some(k=>p.ships[k].cells.includes(i))?`, your ${NAMES.find(k=>p.ships[k].cells.includes(i))}`:''));
+    b.setAttribute('aria-label',at(i)+(s?p.hits.includes(i)?n?`, hit, ${n} sunk`:', hit':', miss':'')+(mine0>=0&&view===mine0&&!n&&NAMES.some(k=>p.ships[k]?.cells.includes(i))?`, your ${NAMES.find(k=>p.ships[k]?.cells.includes(i))}`:''));
   });
   $('housing').classList.toggle('wait',!mine&&!over&&!mineUp);
-  const home=mode==='cpu'&&view===1;
+  const home=mine0>=0&&view===mine0;
   $('cells').setAttribute('aria-label',home?'Your own sea, 10 rows by 10 columns.':'Enemy sea, 10 rows by 10 columns. Arrow keys move, Enter fires.');
   $('own').textContent=mineUp?'Back to enemy sea':'My ships';$('own').setAttribute('aria-pressed',mineUp);
-  $('own').disabled=mode==='cpu'&&g.view===1; // the board already shows your fleet
+  $('own').hidden=mine0<0;$('own').disabled=mine0>=0&&g.view===mine0; // the board already shows your fleet
   $('n').textContent=p.shots.length;$('h').textContent=p.hits.length;
   $('fleet').innerHTML=Object.entries(SHIPS).map(([n,l])=>{const d=p.sunk.includes(n);return `<li class="${d?'sunk':''}"><span>${n}</span><svg viewBox="0 0 500 100" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${art(n)}</svg><span>${d?'Sunk':l+' long'}</span></li>`}).join('');
   $('log').innerHTML=(g?g.log:[]).slice(-5).reverse().map(([t,h])=>`<li class="${h?'h':''}">${esc(t)}</li>`).join('')||'<li>No shots yet.</li>';
-  $('fleetof').textContent=mode==='cpu'?(view?'Your fleet':'Enemy fleet'):multi&&p.name?`Ships ${p.name} must sink`:'Enemy fleet';
+  const foe=mode==='net'&&g&&g.players.find(q=>q.id===p.foe);
+  $('fleetof').textContent=mine0>=0&&view===mine0?'Your fleet':mode==='net'?(foe?`${foe.name}'s fleet`:'Enemy fleet'):mode==='cpu'?'Enemy fleet':multi&&p.name?`Ships ${p.name} must sink`:'Enemy fleet';
   // Whose turn it is, on every card, in the player list and in the tab title.
   const live=multi&&g&&g.winner===null&&(mode!=='net'||g.players.length===g.size),me=mode==='cpu'?0:mode==='net'&&g?g.you:-1;
   const turn=i=>!live?'':i===g.view?(i===me?'Your turn':mode==='cpu'?"Computer's turn":'Playing now'):i===(g.view+1)%g.players.length?(i===me?"You're next":'Next'):'Waiting';
@@ -228,7 +241,6 @@ function draw(last=-1){
   if(multi&&g)$('players').innerHTML=g.players.map((q,i)=>`<li class="${i===g.view?'on':''}"${live&&i===g.view?' aria-current="true"':''}><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="8" fill="#0b7a82"/>${q.shots.map(x=>`<rect x="${x%10*10+1}" y="${Math.floor(x/10)*10+1}" width="8" height="8" rx="2" fill="${q.hits.includes(x)?'#ff5a3c':'#e6fbf5'}" ${q.hits.includes(x)?'':'opacity=".55"'}/>`).join('')}</svg><div><b>${esc(q.name)}${mode==='net'&&i===g.you?' (you)':''}</b>${live?`<em>${turn(i)}</em>`:''}<span>${g.winner===i?'Winner!':`${q.hits.length} of ${TOTAL} hits`}</span><span>${q.sunk.length} of 5 sunk, ${points(q,g.winner===i)} pts</span></div></li>`).join('');
   document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
   for(const m of ['cpu','solo','turns','net'])document.querySelectorAll('.for-'+m).forEach(e=>e.hidden=m!==mode);
-  $('m-net').hidden=!online; // needs the game server, so only offered when it answers
   $('f').hidden=!g;$('new').hidden=mode==='net'&&!(g&&g.winner!==null);$('new').textContent=mode==='net'?'Play again':'New game';
   const s=games.solo;
   if(s){$('peek').setAttribute('aria-pressed',s.peek);$('peek').textContent=s.peek?'Hide ships':'Show ships';$('bot').setAttribute('aria-pressed',s.bot);$('bot').textContent=s.bot?'Stop auto-play':'Auto-play'}
@@ -236,16 +248,19 @@ function draw(last=-1){
   $('third').textContent=multi?'Round':'Best game';
   $('youbox').hidden=mode!=='cpu'&&mode!=='solo';
   $('best').textContent=multi?(g?Math.max(1,...g.players.map(q=>q.shots.length)):'–'):b||'–';
-  $('lobby').hidden=!!net;$('room').hidden=!net;$('offline').hidden=online;$('onlinebox').hidden=!online;
+  $('room').hidden=!net;$('openstart').hidden=!!net;gate();
+  $('chat').hidden=!(mode==='net'&&net&&net.v&&net.v.players.length===net.v.size);
   if(net&&net.v){
-    $('code').textContent=net.code;$('joinat').textContent=home||location.host;
+    const said=(net.v.chat||[]).map(m=>`<li><b>${esc(m.name)}:</b> ${esc(m.text)}</li>`).join('');
+    if($('said').dataset.v!==said){$('said').innerHTML=said;$('said').dataset.v=said}
+    
     $('people').innerHTML=net.v.players.map((q,i)=>`<li><div><b>${esc(q.name)}</b><span>${[i===net.v.you&&'You',i===0&&'Host',q.away?'Disconnected':'Connected',turn(i)].filter(Boolean).join(', ')}</span></div>${net.v.you===0&&i?`<button type="button" class="btn" data-i="${i}" aria-label="Remove ${esc(q.name)}">Remove</button>`:''}</li>`).join('');
     const c=net.v.players[net.v.turn],full=net.v.players.length===net.v.size;
-    $('skip').hidden=!(full&&c.away&&net.v.winner===null&&net.v.turn!==net.v.you);$('skip').textContent=`Skip ${c.name}'s turn`;
+    $('skip').hidden=!(net.host&&full&&c.away&&net.v.winner===null&&net.v.turn!==net.v.you);$('skip').textContent=`Skip ${c.name}'s turn`;
   }
 }
 function canFire(){
-  if(mode==='net')return !!(net&&net.v&&!net.busy&&!hold&&net.v.winner===null&&net.v.players.length===net.v.size&&net.v.turn===net.v.you);
+  if(mode==='net')return !!(net&&net.v&&!own&&!net.busy&&!hold&&net.v.winner===null&&net.v.players.length===net.v.size&&net.v.turn===net.v.you);
   const g=games[mode];return g.winner===null&&!g.pending&&!(mode==='cpu'&&(own||g.turn===1));
 }
 function say(t,hot){$('say').textContent=t;$('say').className=hot?'hot':''}
@@ -254,7 +269,7 @@ function prompt(){
   if(mode==='solo')return say('Sink all 5 ships. Pick a square to fire.');
   if(mode==='cpu'){const g=games.cpu;return g.winner!==null?say(g.winner?'The computer wins!':'You win!',true):say(g.turn?'The computer is aiming at your fleet.':'Your turn. Pick a square to fire.',!g.turn)}
   if(mode==='turns'){const g=games.turns;return say(g.winner!==null?`${g.players[g.winner].name} wins!`:`${g.players[g.turn].name}'s turn. Pick a square to fire.`)}
-  if(!net||!net.v)return say(online?'Start a game or join one with its code.':'Play on two or more devices.');
+  if(!net||!net.v)return say('Start a game or join one.');
   const v=net.v;
   if(v.players.length<v.size)return say(`Waiting for players: ${v.players.length} of ${v.size} are here.`);
   if(v.winner!==null)return say(v.winner===v.you?'You win!':`${v.players[v.winner].name} wins!`,true);
@@ -265,11 +280,11 @@ function result(g,i,x){ // words for the shot x by player i, worked out from the
   return {hit,sank:n,text:n?`sank the ${n}!`:hit?`hit at ${at(x)}!`:`missed at ${at(x)}.`};
 }
 function fire(x,byBot){
+  if(own&&!byBot)return say('These are your ships. Tap Back to enemy sea to fire.');
   if(mode==='net')return netFire(x);
   const g=games[mode],p=g.players[g.turn];
   if(g.winner!==null)return say('Game over. Start a new game to play again.');
   if(g.pending||(mode==='cpu'&&g.turn===1&&!byBot))return;
-  if(own&&mode==='cpu'&&!byBot)return say('These are your ships. Tap Back to enemy sea to fire.');
   if(p.shots.includes(x))return say('You already guessed that!');
   if(byBot)g.peeked=true;
   p.shots.push(x);if(mode!=='cpu'||!byBot)cur=x;
@@ -315,7 +330,7 @@ const names=()=>[...Array(count()).keys()].map(typed);
 function fields(){for(let i=0;i<4;i++)$('p'+i).parentElement.hidden=i>=count()}
 function newTurns(first=0){if(mode==='turns')clearTimeout(timer);games.turns=fresh(names(),first)}
 function start(){
-  if(mode==='net')return api('rematch',{}).then(got).catch(oops);
+  if(mode==='net')return call('rematch').then(got).catch(oops);
   clearTimeout(timer);cur=0;own=false;
   if(mode==='solo')games.solo=fresh(['You']);
   else if(mode==='cpu')games.cpu=fresh(['You','Computer'],games.cpu&&games.cpu.winner===0?1:0);
@@ -331,19 +346,18 @@ function setMode(m){
   prompt();draw();think();
 }
 
-// Scores: finished games kept in this browser, plus those the game server keeps for separate devices.
+// Scores: finished games, kept in this browser.
 const MODES={cpu:'Vs computer',turns:'Same screen',net:'Separate devices',solo:'Solo'};
-let mine=[],theirs=[];
+let mine=[];
 const valid=g=>g&&MODES[g.mode]&&Number.isFinite(g.time)&&Array.isArray(g.players)&&g.players.every(p=>p&&typeof p.name==='string'&&['shots','hits','sunk','points'].every(k=>Number.isFinite(p[k])));
 function loadScores(){try{const d=JSON.parse(localStorage.getItem('battleship-scores'));if(Array.isArray(d))mine=d.filter(valid)}catch{}}
 function saveScores(){try{localStorage.setItem('battleship-scores',JSON.stringify(mine))}catch{}}
-function record(g){
+function record(g,kind=mode){
   loadScores();const you=$('you').value.trim().slice(0,16)||'You';
-  mine.push({id:Date.now()+'-'+rnd(1e6),time:Date.now(),mode,players:g.players.map((p,i)=>({name:p.name==='You'&&mode!=='turns'?you:p.name,shots:p.shots.length,hits:p.hits.length,sunk:p.sunk.length,points:points(p,g.winner===i),won:g.winner===i}))});
+  mine.push({id:Date.now()+'-'+rnd(1e6),time:Date.now(),mode:kind,players:g.players.map((p,i)=>({name:p.name==='You'&&(kind==='cpu'||kind==='solo')?you:p.name,shots:p.shots.length,hits:p.hits.length,sunk:p.sunk.length,points:points(p,g.winner===i),won:g.winner===i}))});
   mine=mine.slice(-200);saveScores();scores();
 }
-async function shared(){if(!online)return;try{theirs=(await call('scores')).games.filter(valid);scores()}catch{}}
-const picked=()=>[...mine,...theirs].filter(g=>$('which').value==='all'||g.mode===$('which').value).sort((a,b)=>b.time-a.time);
+const picked=()=>[...mine].filter(g=>$('which').value==='all'||g.mode===$('which').value).sort((a,b)=>b.time-a.time);
 function table(list){
   const by=new Map();
   for(const g of list)for(const p of g.players){
@@ -356,7 +370,7 @@ function scores(){
   const list=picked(),when=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   $('ranks').innerHTML=table(list).slice(0,10).map(q=>`<tr><th scope="row">${esc(q.name)}</th><td>${q.points}</td><td>${q.won} of ${q.played}</td><td>${q.best||'–'}</td></tr>`).join('')||'<tr><td colspan="4">Finish a game to see scores here.</td></tr>';
   $('recent').innerHTML=list.slice(0,8).map(g=>{const w=g.players.find(p=>p.won),rest=g.players.filter(p=>p!==w);
-    return `<li><div><b>${esc(w?w.name:'Nobody')} won with ${w?w.points:0} points</b><span>${rest.length?'Beat '+rest.map(p=>`${esc(p.name)} (${p.points})`).join(', ')+'. ':''}${w?w.shots:0} guesses. ${MODES[g.mode]}, ${when(g.time)}</span></div>${g.mode==='net'?'':`<button type="button" class="btn" data-id="${esc(g.id)}" aria-label="Delete this game">Delete</button>`}</li>`}).join('')||'<li>No finished games yet.</li>';
+    return `<li><div><b>${esc(w?w.name:'Nobody')} won with ${w?w.points:0} points</b><span>${rest.length?'Beat '+rest.map(p=>`${esc(p.name)} (${p.points})`).join(', ')+'. ':''}${w?w.shots:0} guesses. ${MODES[g.mode]}, ${when(g.time)}</span></div><button type="button" class="btn" data-id="${esc(g.id)}" aria-label="Delete this game">Delete</button></li>`}).join('')||'<li>No finished games yet.</li>';
   $('copy').disabled=$('reset').disabled=!list.length;
 }
 let sure=0;
@@ -366,7 +380,6 @@ async function resetScores(){
   unsure();const w=$('which').value;let t='Scores erased.';
   loadScores();mine=w==='all'?[]:mine.filter(g=>g.mode!==w);saveScores();
   if(w==='all'||w==='solo')try{localStorage.removeItem('battleship-best')}catch{}
-  if(online&&theirs.length&&(w==='all'||w==='net'))try{await call('scores/reset',{});theirs=[]}catch(e){t=e.message}
   $('note').textContent=t;scores();draw();
 }
 async function copyScores(){
@@ -375,47 +388,245 @@ async function copyScores(){
   try{await navigator.clipboard.writeText(rows.map(r=>r.map(q).join(',')).join('\n'));$('note').textContent='Copied. Paste it into a spreadsheet as CSV.'}catch{$('note').textContent='This browser did not allow copying.'}
 }
 
-// Separate devices
-async function call(path,body){
-  const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Player':net?net.token:''},body:body&&JSON.stringify(body)});
-  const d=await r.json();if(!r.ok)throw Object.assign(Error(d.error||'Something went wrong.'),{status:r.status});return d;
+// Separate devices. Whoever starts the game runs it in their own browser (room, serve);
+// the others connect straight to that browser with PeerJS, whose free service only introduces them.
+// Some networks (often mobile data) block that, so encrypted messages through a free public
+// message broker (MQTT) are the second way in.
+// Each player fires at the next player's fleet (foe), so everyone has a fleet of their own.
+const LIB='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js',SRI='sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
+const PEER='battleship-fleet-',SITE=/^http/.test(location.protocol)?location.origin+location.pathname.replace(/frontend\/(index\.html)?$/,''):'https://gmossy.github.io/game-battleship/';
+const MLIB='https://cdn.jsdelivr.net/npm/mqtt@5.18.1/dist/mqtt.min.js',MSRI='sha384-gf4djWDygxMaQPbjYqXMQ5debULwSwvKASjpxbwePfeJXOWp/h4naSWT4LEX5FwM',BROKER='wss://broker.emqx.io:8084/mqtt';
+let room=null,peer=null,conn=null,relay=null,viaRelay=false,dialing=null,missed=null,asked=0;
+const asks=new Map(),guests=new Set();
+const fail=(m,status)=>Object.assign(Error(m),{status});
+const secret=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const newCode=()=>[...crypto.getRandomValues(new Uint8Array(5))].map(b=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[b%24]).join('');
+
+// The game itself, on the starting player's device
+function seatAt(r,name){
+  name=String(name||'').trim().slice(0,16)||`Player ${r.players.length+1}`;
+  if(r.players.some(p=>p.name.toLowerCase()===name.toLowerCase()))name=`${name.slice(0,14)} ${r.players.length+1}`;
+  const p={id:secret(),token:secret(),name,shots:[],ships:{},foe:'',seen:Date.now()};r.players.push(p);return p;
 }
-const api=(action,body)=>call(`games/${net.code}/${action}`,body);
-const oops=e=>say(e.status?e.message:'The game server did not answer. Is it still running?');
-function keep(){try{net?sessionStorage.setItem('battleship-seat',JSON.stringify({code:net.code,token:net.token})):sessionStorage.removeItem('battleship-seat')}catch{}}
-function seat(d){net={code:d.code,token:d.token,v:null,view:0,log:[],busy:false};keep();got(d);poll()}
+function deal(r,first){
+  r.on=true;r.winner=null;r.turn=first;r.size=r.players.length;
+  r.players.forEach((p,i)=>{p.shots=[];p.ships=place();p.foe=r.players[(i+1)%r.size].id});
+}
+const downOf=p=>r=>p.ships[r]&&p.ships[r].cells.every(x=>p.shots.includes(x));
+function look(r,me){ // what one player may see: their own fleet, and ships already sunk
+  return {code:r.code,seq:r.seq,size:r.size,turn:r.turn,winner:r.winner,you:r.players.indexOf(me),chat:r.chat||[],players:r.players.map((p,i)=>{
+    const sunk=NAMES.filter(downOf(p));
+    return {id:p.id,name:p.name,foe:p.foe,shots:[...p.shots],sunk,hits:p.shots.filter(x=>NAMES.some(n=>p.ships[n]&&p.ships[n].cells.includes(x))),away:i>0&&Date.now()-p.seen>9000,
+      ships:Object.fromEntries(NAMES.filter(n=>p.ships[n]&&(sunk.includes(n)||r.winner!==null||p.foe===me.id)).map(n=>[n,p.ships[n]]))};
+  })};
+}
+function drop(r,i){
+  r.players.splice(i,1);if(!r.on)return;
+  r.size=r.players.length;if(r.turn>i)r.turn--;r.turn%=r.size;
+  if(r.winner!==null)r.winner=r.winner===i?0:r.winner-(r.winner>i);else if(r.size===1)r.winner=0;
+}
+function changed(){
+  const r=room;r.seq++;keep();
+  setTimeout(()=>{if(room!==r)return;
+    for(const c of guests){const p=r.players.find(p=>p.token===c.seat);if(p&&c.open)c.send({push:look(r,p)})}
+    got(look(r,r.players[0]));
+  },0);
+}
+function serve(token,action,b){
+  const r=room;if(!r)throw fail('That game has ended.',404);
+  if(action==='join'){
+    if(r.on||r.players.length>=r.size)throw fail('That game is already full.',409);
+    const p=seatAt(r,b.name);if(r.players.length===r.size)deal(r,0);
+    changed();return {...look(r,p),token:p.token};
+  }
+  const me=r.players.find(p=>p.token===token),i=r.players.indexOf(me);
+  if(!me)throw fail('You are no longer in that game.',403);
+  me.seen=Date.now();
+  if(action==='fire'){
+    const x=b.cell;
+    if(!r.on||r.winner!==null||r.turn!==i)throw fail('It is not your turn.',409);
+    if(!Number.isInteger(x)||x<0||x>99||me.shots.includes(x))throw fail('Pick another square.',400);
+    me.shots.push(x);if(NAMES.every(downOf(me)))r.winner=i;else r.turn=(i+1)%r.size;changed();
+  }else if(action==='rematch'){
+    if(r.winner===null)throw fail('This game is still going.',409);
+    if(r.players.length<2){r.on=false;r.winner=null;r.turn=0;r.size=2;r.players[0].shots=[];r.players[0].ships={}}
+    else deal(r,(r.winner+1)%r.players.length);
+    changed();
+  }else if(action==='skip'&&i===0){if(r.on&&r.winner===null){r.turn=(r.turn+1)%r.size;changed()}}
+  else if(action==='remove'&&i===0){const k=r.players.findIndex(p=>p.id===b.player);if(k>0){drop(r,k);changed()}}
+  else if(action==='chat'){
+    const t=String(b.text||'').replace(/\s+/g,' ').trim().slice(0,100);
+    if(t){r.chat=[...(r.chat||[]),{name:me.name,text:t}].slice(-4);changed()}
+  }else if(action==='leave'&&i>0){drop(r,i);changed();return {}}
+  return look(r,me);
+}
+function answer(c,m){
+  if(!m||typeof m!=='object'||!Number.isInteger(m.id))return;
+  try{const d=serve(m.token,String(m.action),m.body||{});c.seat=d.token||m.token;guests.add(c);c.send({id:m.id,ok:d})}
+  catch(e){c.send({id:m.id,error:e.message,status:e.status||400})}
+}
+
+// Connections
+const libs={};
+const load=(src,sri)=>libs[src]||(libs[src]=new Promise((ok,no)=>{
+  const s=document.createElement('script');s.src=src;s.integrity=sri;s.crossOrigin='anonymous';s.onload=ok;
+  s.onerror=()=>{delete libs[src];s.remove();no(fail('Could not connect. Check the internet connection and try again.'))};document.head.append(s);
+}));
+// The second way in. The game code makes both the encryption key and the address, so the code itself is never sent.
+async function openRelay(code,host){
+  await load(MLIB,MSRI);
+  const E=new TextEncoder,D=new TextDecoder,A='AES-GCM';
+  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:E.encode('battleship-fleet'),iterations:200000},await crypto.subtle.importKey('raw',E.encode(code),'PBKDF2',false,['deriveBits']),384));
+  const key=await crypto.subtle.importKey('raw',bits.slice(0,32),A,false,['encrypt','decrypt']);
+  const top='battleship-fleet/'+[...bits.slice(32)].map(b=>b.toString(16).padStart(2,'0')).join('')+'/',id=host?'host':secret();
+  const c=mqtt.connect(BROKER,{reconnectPeriod:2000,connectTimeout:8000}),seats=new Map();let line=Promise.resolve();
+  const send=(to,m)=>{line=line.then(async()=>{
+    const iv=crypto.getRandomValues(new Uint8Array(12)),d=new Uint8Array(await crypto.subtle.encrypt({name:A,iv},key,E.encode(JSON.stringify({from:id,m})))),out=new Uint8Array(12+d.length);
+    out.set(iv);out.set(d,12);c.publish(top+to,out)}).catch(()=>{})};
+  const link=to=>({open:true,send(m){if(this.open)send(to,m)},close(){this.open=false;guests.delete(this);seats.delete(to);if(!host)c.end(true)}});
+  const me={line:c,end:()=>c.end(),host:null};
+  let hello;c.on('message',async(t,d)=>{
+    let x;try{x=JSON.parse(D.decode(await crypto.subtle.decrypt({name:A,iv:d.slice(0,12)},key,d.slice(12))))}catch{return}
+    if(host){if(typeof x.from!=='string')return;if(!seats.has(x.from))seats.set(x.from,link(x.from));const g=seats.get(x.from);x.m&&x.m.hi?g.send({hi:1}):answer(g,x.m)}
+    else if(x.from==='host'){if(x.m&&x.m.hi)hello&&hello();else hear(x.m)}
+  });
+  await new Promise((ok,no)=>{const t=setTimeout(()=>{c.end(true);no(fail('Could not connect. Try again.'))},9000);c.on('connect',()=>c.subscribe(top+id,e=>{if(!e){clearTimeout(t);ok()}}))});
+  if(host)return me;
+  me.host=link('host');
+  await new Promise((ok,no)=>{hello=ok;send('host',{hi:1});setTimeout(()=>send('host',{hi:1}),2000);setTimeout(()=>{me.host.close();no(fail('No game with that code is open right now. Ask the person who started it to keep the game on their screen.'))},5000)});
+  return me;
+}
+async function openPeer(id){
+  await load(LIB,SRI);
+  if(peer&&!peer.destroyed&&peer.open&&(!id||peer.id===id))return peer;
+  if(peer)peer.destroy();
+  const p=peer=id?new Peer(id):new Peer();
+  return new Promise((ok,no)=>{
+    const t=setTimeout(()=>{p.destroy();no(fail('The connection service did not answer. Try again.'))},12000);
+    p.on('open',()=>{clearTimeout(t);ok(p)});
+    p.on('error',e=>{if(e.type==='peer-unavailable')return missed&&missed(fail('No game with that code is open right now. Ask the person who started it to keep the game on their screen.'));clearTimeout(t);no(fail('Could not connect. Try again.'))});
+    if(id)p.on('connection',c=>{c.on('data',m=>answer(c,m));c.on('close',()=>guests.delete(c))});
+  });
+}
+function direct(code){
+  return openPeer().then(p=>new Promise((ok,no)=>{
+    const c=p.connect(PEER+code,{reliable:true}),t=setTimeout(()=>{c.close();no(fail('Could not reach that game. Try again.'))},8000);
+    missed=e=>{clearTimeout(t);no(e)};
+    c.on('open',()=>{clearTimeout(t);ok(c)});
+    c.on('data',hear);c.on('close',()=>{if(conn===c)conn=null});
+  }));
+}
+function connect(code){
+  if(conn&&conn.open)return Promise.resolve(conn);
+  return dialing||(dialing=(async()=>{
+    if(!viaRelay)try{return conn=await direct(code)}catch{}
+    if(relay)relay.end();relay=await openRelay(code,false);viaRelay=true;return conn=relay.host;
+  })().catch(e=>{viaRelay=false;throw e}).finally(()=>{dialing=missed=null}));
+}
+// The starting player listens both ways; either one is enough to play.
+function listen(code){
+  if(relay)relay.end();relay=null;
+  const other=openRelay(code,true).then(x=>{relay=x});
+  return Promise.any([openPeer(PEER+code),other]).catch(()=>{throw fail('Could not connect. Check the internet connection and try again.')});
+}
+function hear(m){
+  if(!m||typeof m!=='object')return;
+  if(m.over){if(net){gone();tell('The player who started the game ended it.')}}
+  else if(m.push)got(m.push);
+  else if(asks.has(m.id)){const [ok,no]=asks.get(m.id);asks.delete(m.id);m.ok?ok(m.ok):no(fail(m.error,m.status))}
+}
+async function call(action,body={}){
+  if(net&&net.host)return serve(net.token,action,body);
+  const c=await connect(net?net.code:body.code),id=++asked;
+  return new Promise((ok,no)=>{
+    const t=setTimeout(()=>{asks.delete(id);if(conn===c)conn=null;c.close();no(fail('The connection dropped.'))},7000);
+    asks.set(id,[d=>{clearTimeout(t);ok(d)},e=>{clearTimeout(t);no(e)}]);
+    c.send({id,token:net?net.token:'',action,body});
+  });
+}
+const oops=e=>say(e.status?e.message:'Connection lost. Trying again...');
+const tell=t=>{$('err').textContent=t;say(t)};
+function keep(){try{net?sessionStorage.setItem('battleship-seat',JSON.stringify({code:net.code,token:net.token,host:net.host,room})):sessionStorage.removeItem('battleship-seat')}catch{}}
+function seat(d,host){net={code:d.code,token:d.token,host,v:null,view:0,log:[],busy:false};keep();got(d);poll()}
 function got(v){
-  if(!net||v.code!==net.code)return;
-  const old=net.v;net.v=v;if(old&&v.seq<old.seq){net.v=old;return}
-  if(old&&old.seq===v.seq){draw();return}
+  if(!net||!v||v.code!==net.code)return;
+  const old=net.v;if(old&&v.seq<old.seq)return;
+  if(old&&old.seq===v.seq){if(JSON.stringify(old)!==JSON.stringify(v)){net.v=v;if(mode==='net')draw()}return}
+  net.v=v;
   const i=old&&old.players.length===v.players.length?v.players.findIndex((p,k)=>old.players[k]&&p.shots.length>old.players[k].shots.length):-1;
   if(i>=0){
     const x=v.players[i].shots.at(-1),r=result(v,i,x),t=`${i===v.you?'You':v.players[i].name} ${r.text}`;
-    net.log.push([t,r.hit]);net.view=i;clearTimeout(hold);
+    net.log.push([t,r.hit]);net.view=i;own=false;clearTimeout(hold);
     hold=v.winner===null?setTimeout(()=>{hold=0;if(!net)return;net.view=net.v.turn;if(mode==='net'){prompt();draw()}},1400):0;
+    if(v.winner!==null)record(v,'net');
     if(mode!=='net')return;
-    if(v.winner===null)say(t,r.hit);else{prompt();shared()}
+    if(v.winner===null)say(t,r.hit);else prompt();
     draw(x);if(r.hit)shake();return;
   }
-  if(old&&old.winner!==null&&v.winner===null){net.log=[];clearTimeout(hold);hold=0}
+  if(old&&old.winner!==null&&v.winner===null){net.log=[];own=false;clearTimeout(hold);hold=0}
   if(!hold){net.view=v.winner??v.turn;if(mode==='net'){prompt();draw()}}
 }
-async function poll(){
+async function poll(){ // also tells the starting player's device that this one is still here
   const me=net;if(!me)return;
-  try{const v=await call('games/'+me.code);if(net===me){if(me.lost){me.lost=false;prompt()}got(v)}}
-  catch(e){if(net!==me)return;if(e.status===403||e.status===404){gone();return say(e.status===403?'The host removed you from the game.':'That game has ended.')}me.lost=true;if(mode==='net')oops(e)}
-  setTimeout(()=>net===me&&poll(),1000);
+  try{const v=await call('state');if(net===me){if(me.lost){me.lost=false;prompt()}got(v)}}
+  catch(e){if(net!==me)return;if(e.status===403||e.status===404){gone();return tell(e.message)}me.lost=true;if(mode==='net')oops(e)}
+  setTimeout(()=>net===me&&poll(),2000);
 }
 async function netFire(x){
   if(!net||!net.v)return;
   if(!canFire())return hold?0:prompt();
   if(net.v.players[net.v.you].shots.includes(x))return say('You already guessed that!');
   net.busy=true;cur=x;
-  try{const v=await api('fire',{cell:x});net.busy=false;got(v)}catch(e){net.busy=false;oops(e);draw()}
+  try{const v=await call('fire',{cell:x});if(!net)return;net.busy=false;got(v)}catch(e){if(!net)return;net.busy=false;oops(e);draw()}
 }
-async function leave(){try{await api('leave',{})}catch{}gone();if(mode==='net')say('You left the game.')}
-function gone(){net=null;clearTimeout(hold);hold=0;keep();if(mode==='net'){prompt();draw()}}
-
+async function leave(){
+  if(room){for(const c of guests)if(c.open)c.send({over:true})}else try{await Promise.race([call('leave'),new Promise(r=>setTimeout(r,2000))])}catch{}
+  gone();tell('You left the game.');
+}
+function gone(){
+  net=room=null;own=false;clearTimeout(hold);hold=0;keep();guests.clear();conn=null;
+  const p=peer,x=relay;peer=relay=null;viaRelay=false;setTimeout(()=>{p&&p.destroy();x&&x.end()},400); // time for the last message to go out
+  if(mode==='net'){prompt();draw();gate(true)}
+}
+async function enter(button,work){ // start or join, with the button showing progress
+  if(!$('me').value.trim()){$('err').textContent='Type your name first.';$('me').focus();return}
+  const t=button.textContent;$('err').textContent='';$('host').disabled=$('joingo').disabled=true;button.textContent='Connecting...';
+  try{localStorage.setItem('battleship-name',$('me').value.trim())}catch{}
+  try{await work();history.replaceState(null,'',location.pathname+location.search);invited('')}catch(e){$('err').textContent=e.message}
+  button.textContent=t;$('host').disabled=$('joingo').disabled=false;
+}
+const hostGame=()=>enter($('host'),async()=>{
+  const code=newCode();await listen(code);
+  room={code,size:+$('size').value,players:[],on:false,turn:0,winner:null,seq:0};
+  const p=seatAt(room,$('me').value);seat({...look(room,p),token:p.token},true);
+});
+const joinGame=()=>enter($('joingo'),async()=>{
+  const code=$('join').value.trim().toUpperCase();if(!/^[A-Z]{5}$/.test(code))throw fail('A game code has 5 letters.');
+  try{seat(await call('join',{code,name:$('me').value}),false)}catch(e){invited('');$('join').value=code;throw e} // show every choice again
+});
+function invited(code){$('start').classList.toggle('inv',!!code);$('join').value=code;$('joingo').classList.toggle('fire',!!code);
+  $('hello').textContent=code?`You're invited to game ${code}. Type your name and join.`:'2 to 4 players, each on their own phone or laptop.'}
+async function invite(){
+  const url=SITE+'#'+net.code,b=$('invite');
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:'Battleship',text:'Play Battleship with me!',url})}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);b.textContent='Link copied. Now send it!'}catch{b.textContent='Copy the link below'}
+  setTimeout(()=>{b.textContent='Send invite link'},3000);
+}
+// The start screen: stays up until everyone is here
+function gate(ask){
+  const d=$('start'),v=net&&net.v,wait=!!net&&(!v||v.players.length<v.size);
+  $('lobby').hidden=!!net;$('waitbox').hidden=!net;
+  if(net){
+    $('waiting').textContent=v?`${v.players.length} of ${v.size} players are here.`:'Connecting...';
+    $('invitebox').hidden=!net.host;$('code').textContent=net.code;$('joinat').textContent=SITE+'#'+net.code;
+    $('here').innerHTML=v?v.players.map((q,i)=>`<li><b>${esc(q.name)}${i===v.you?' (you)':''}</b></li>`).join(''):'';
+  }
+  if(mode==='net'&&(wait||(ask&&!net))){if(!d.open)d.showModal()}else if(d.open&&(net||mode!=='net'))d.close();
+}
+setInterval(()=>{ // the starting player's device stays reachable, even after a phone was locked
+  if(!room)return;
+  if(!peer||peer.destroyed)openPeer(PEER+room.code).catch(()=>{});else if(peer.disconnected)peer.reconnect();
+},3000);
 $('cols').innerHTML=[...Array(10).keys()].map(i=>`<b>${i+1}</b>`).join('');$('rows').innerHTML=[...'ABCDEFGHIJ'].map(c=>`<b>${c}</b>`).join('');
 $('waves').innerHTML=Array.from({length:14},(_,i)=>`<path class="wave ${i%2?'b':''}" d="M-60 ${40+i*72}${' q25 -16 50 0 t50 0'.repeat(11)}" fill="none" stroke="#e6fbf5" stroke-opacity="${i%2?.1:.17}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${90+i%4*40} ${120+i%3*70}"/>`).join('');
 $('lines').setAttribute('d',Array.from({length:9},(_,i)=>`M${i*100+100} 0V1000M0 ${i*100+100}H1000`).join(''));
@@ -439,41 +650,45 @@ $('f').addEventListener('submit',e=>{
   if(!canFire()&&G().winner===null)return;
   fire(r*10+c);$('guess').value='';
 });
-$('modes').addEventListener('click',e=>e.target.dataset.m&&setMode(e.target.dataset.m));
+$('modes').addEventListener('click',e=>{const m=e.target.dataset.m;if(!m)return;setMode(m);if(m==='net')gate(!net)});
 $('count').onchange=()=>{fields();if(games.turns.players.every(p=>!p.shots.length)||games.turns.winner!==null){newTurns();prompt();draw()}else say('The new number of players starts with the next game.')};
 for(let i=0;i<4;i++)$('p'+i).oninput=()=>{const p=games.turns.players[i];if(p){p.name=typed(i);if(!games.turns.pending)prompt();draw()}};
-$('own').onclick=()=>{own=!own;draw();if(own)say(`Your fleet. The computer has hit ${G().players[1].hits.length} of ${TOTAL}.`);else if(!games.cpu.pending)prompt();else say('')};
+$('own').onclick=()=>{own=!own;draw();if(own){const q=G().players[fleetAt(G())];say(`Your fleet. ${mode==='cpu'?'The computer':q.name} has hit ${q.hits.length} of ${TOTAL}.`)}else if(mode==='cpu'&&games.cpu.pending)say('');else prompt()};
 $('new').onclick=start;
 $('peek').onclick=()=>{const s=games.solo;s.peek=!s.peek;if(s.peek&&s.winner===null)s.peeked=true;draw()};
 $('bot').onclick=()=>{if(games.solo.winner!==null)start();games.solo.bot=!games.solo.bot;draw();loop()};
-$('host').onclick=()=>call('games',{name:$('me').value,size:+$('size').value}).then(seat).catch(oops);
-$('joinf').addEventListener('submit',e=>{e.preventDefault();const c=$('join').value.trim().toUpperCase();if(!/^[A-Z]{5}$/.test(c))return say('A game code has 5 letters.');call(`games/${c}/join`,{name:$('me').value}).then(seat).catch(oops)});
-$('skip').onclick=()=>api('skip',{}).then(got).catch(oops);
-$('leave').onclick=leave;
-$('people').addEventListener('click',e=>{const i=e.target.dataset.i;if(i)api('remove',{player:net.v.players[i].id}).then(got).catch(oops)});
+$('host').onclick=hostGame;
+$('joinf').addEventListener('submit',e=>{e.preventDefault();joinGame()});
+$('chatf').addEventListener('submit',e=>{
+  e.preventDefault();const t=$('words').value.trim();if(!t||!net)return;$('words').value='';
+  call('chat',{text:t}).then(got).catch(e=>{$('words').value=t;oops(e)});
+});
+$('openstart').onclick=()=>gate(true);$('invite').onclick=invite;
+$('start').addEventListener('cancel',e=>{if(net)e.preventDefault()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room&&peer&&peer.disconnected&&!peer.destroyed)peer.reconnect()});
+$('skip').onclick=()=>call('skip').then(got).catch(oops);
+$('leave').onclick=$('cancel').onclick=leave;
+$('people').addEventListener('click',e=>{const i=e.target.dataset.i;if(i)call('remove',{player:net.v.players[i].id}).then(got).catch(oops)});
 $('which').onchange=()=>{unsure();$('note').textContent='';scores()};$('reset').onclick=resetScores;$('copy').onclick=copyScores;
 $('recent').addEventListener('click',e=>{const id=e.target.dataset.id;if(id){loadScores();mine=mine.filter(g=>g.id!==id);saveScores();scores()}});
 $('you').onchange=()=>{try{localStorage.setItem('battleship-name',$('you').value)}catch{}};
-try{$('you').value=localStorage.getItem('battleship-name')||''}catch{}
+try{$('you').value=$('me').value=localStorage.getItem('battleship-name')||''}catch{}
 loadScores();scores();
 
-$('start').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('start').close();setMode(b.dataset.m)}});
+$('start').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b){$('start').close();setMode(b.dataset.m)}});
 
 const hot=window.claude?.hot;
 function boot(d){
   if(d?.games){Object.assign(games,d.games);if(games[d.mode])mode=d.mode;if(d.skill)$('skill').value=d.skill;$('count').value=d.count;d.names.forEach((n,i)=>$('p'+i).value=n)}
   if(!games.turns)newTurns();if(!games.cpu)games.cpu=fresh(['You','Computer']);
   fields();pass();prompt();draw();loop();think();
-  if(!d?.games&&!online)$('start').showModal();
+  if(d?.games)return;
+  const c=location.hash.slice(1).toUpperCase(),link=/^[A-Z]{5}$/.test(c)?c:'';
+  try{const s=JSON.parse(sessionStorage.getItem('battleship-seat')); // back after a refresh
+    if(s&&s.code&&(!link||link===s.code)){net={code:s.code,token:s.token,host:!!s.host,v:null,view:0,log:[],busy:false};room=s.host?s.room:null;if(room)listen(room.code).catch(()=>{});poll();gate();return}}catch{}
+  invited(link);gate(true);
 }
-hot?.snapshot?.(()=>({games,mode:mode==='net'?'cpu':mode,skill:$('skill').value,count:count(),names:[0,1,2,3].map(i=>$('p'+i).value)}));
+hot?.snapshot?.(()=>({games,mode:mode==='net'?'turns':mode,skill:$('skill').value,count:count(),names:[0,1,2,3].map(i=>$('p'+i).value)}));
 hot?.ready?hot.ready(boot):boot(hot?.data);
-// The game server announces itself; anywhere else this quietly fails.
-if(/^http/.test(location.protocol))fetch('/api/ping').then(r=>r.json()).then(d=>{
-  if(d.game!=='battleship')return;online=true;$('start').close();home=d.address||'';shared();setMode('net');
-  const c=location.hash.slice(1).toUpperCase();if(/^[A-Z]{5}$/.test(c))$('join').value=c;
-  try{const s=JSON.parse(sessionStorage.getItem('battleship-seat'));if(s){net={...s,v:null,view:0,log:[],busy:false};poll()}}catch{}
-  prompt();draw();
-}).catch(()=>{});
 }
 </script></body></html>

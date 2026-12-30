@@ -1,13 +1,27 @@
 # Battleship
 
-Two separate versions of the same game. They share the rules but do not talk to each other.
-
-| Path | What it is | How to run it |
-|---|---|---|
-| `backend/battleship.py` | The original Python game, played in a terminal. Standard library only. | `python3 backend/battleship.py` |
-| `frontend/index.html` | The visual version. HTML, CSS, JavaScript and ship drawings in one file. | Open it in a browser |
-
-The visual version runs its game logic in the browser, so it needs no server. It loads its two
-fonts from Google Fonts and falls back to system fonts offline. The best score is kept in the browser.
-
 Play online: https://gmossy.github.io/game-battleship/
+
+## Playing on separate devices
+
+1. One player opens the link, types a name, picks 2 to 4 players and presses **Start a game**.
+2. They press **Send invite link** and send it to the others.
+3. The others open the invite link, type a name and press **Join game**.
+
+The game runs in the browser of the player who started it, so that page must stay open. Rows are
+A to J and columns 1 to 10. There are also modes for one device: vs computer, taking turns, and solo.
+
+## Files
+
+| Path | What it is |
+|---|---|
+| `index.html` | Short start page that opens the newest game |
+| `frontend/index.html` | The game: HTML, CSS, JavaScript and ship drawings in one file |
+| `backend/battleship.py` | The original Python game, played in a terminal: `python3 backend/battleship.py` |
+
+## How devices connect
+
+There is no server of our own. Devices connect directly with [PeerJS](https://peerjs.com), whose free
+service introduces them. If a network blocks that, encrypted messages go through the free public
+MQTT broker at broker.emqx.io. Both libraries load from jsDelivr, and fonts from Google Fonts.
+Scores are kept in each browser.
