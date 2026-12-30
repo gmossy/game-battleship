@@ -42,6 +42,10 @@ h1{font:400 clamp(32px,5vw,46px)/1.05 "Saira Stencil One",Impact,sans-serif;marg
 .shake{animation:shake .3s}@keyframes shake{25%{transform:translate(-5px,3px)}50%{transform:translate(5px,-3px)}75%{transform:translate(-3px,-2px)}}
 [hidden]{display:none!important}
 #sound{display:inline-flex;align-items:center;gap:8px;align-self:center;white-space:nowrap}#sound[aria-pressed=true] .off,#sound[aria-pressed=false] .on{display:none}
+#own{order:3;flex:1 0 100%;margin-top:10px;min-height:52px;font-size:19px;font-weight:700;background:#6ff5df;border-color:#6ff5df;color:#04363d}
+#own:hover{background:#a5fbec}#own[aria-pressed=true]{background:var(--foam);border-color:var(--foam)}
+#own:disabled{opacity:1;background:none;color:#a9ded8;border:2px dashed #6fc5bd}
+main:has(#own:not([hidden])) .board{max-width:min(680px,calc(100vh - 324px))}
 #say{flex:1 0 100%}@media(max-width:899px){#sound{margin-left:auto}}@media(min-width:900px){#say{order:1}#players{order:2}}
 #modes{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 .btn{min-height:46px;padding:0 16px;border-radius:10px;border:2px solid #6fc5bd;background:none;font-weight:600;cursor:pointer}
@@ -88,7 +92,8 @@ h1{font:400 clamp(32px,5vw,46px)/1.05 "Saira Stencil One",Impact,sans-serif;marg
 <main>
 <header><h1>Battleship</h1><button type="button" class="btn" id="sound" aria-pressed="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="off" d="M17 9.5l5 5M22 9.5l-5 5"/></svg><span>Sound on</span></button><p id="say" role="status">Sink all 5 ships. Pick a square to fire.</p>
 <div id="modes" role="group" aria-label="Who is playing"><button class="btn" data-m="net" id="m-net">Separate devices</button><button class="btn" data-m="turns" id="m-turns">Same screen</button><button class="btn" data-m="cpu" id="m-cpu">Vs computer</button><button class="btn" data-m="solo" id="m-solo">Solo</button></div>
-<ul id="players"></ul></header>
+<ul id="players"></ul>
+<button type="button" class="btn" id="own" aria-pressed="false">My ships</button></header>
 <div class="board" id="housing">
 <div class="nums top" id="cols" aria-hidden="true"></div>
 <div class="nums side" id="rows" aria-hidden="true"></div>
@@ -124,7 +129,6 @@ input,select{display:block;width:100%;height:46px;font-size:18px;padding:0 12px;
 @media(min-width:900px){main{grid-template-columns:minmax(0,1.6fr) minmax(290px,1fr)}header{grid-column:1/-1}}
 </style>
 <aside>
-<button type="button" class="btn" id="own" aria-pressed="false">My ships</button>
 <section id="chat" hidden><h2>Chat</h2><ul id="said" aria-live="polite"></ul><form id="chatf"><label>Message<input id="words" maxlength="100" autocomplete="off" enterkeyhint="send" placeholder="Good shot!"></label><button class="btn">Send</button></form></section>
 <section class="set for-net" hidden>
 <button type="button" class="btn fire" id="openstart">Start or join a game</button>
@@ -234,7 +238,7 @@ function draw(last=-1){
   $('housing').classList.toggle('wait',!mine&&!over&&!mineUp);
   const home=mine0>=0&&view===mine0;
   $('cells').setAttribute('aria-label',home?'Your own sea, 10 rows by 10 columns.':'Enemy sea, 10 rows by 10 columns. Arrow keys move, Enter fires.');
-  $('own').textContent=mineUp?'Back to enemy sea':'My ships';$('own').setAttribute('aria-pressed',mineUp);
+  $('own').textContent=mineUp?'Back to enemy sea':mine0>=0&&g.view===mine0?'Showing your ships now':'My ships';$('own').setAttribute('aria-pressed',mineUp);
   $('own').hidden=mine0<0;$('own').disabled=mine0>=0&&g.view===mine0; // the board already shows your fleet
   $('n').textContent=p.shots.length;$('h').textContent=p.hits.length;
   $('fleet').innerHTML=Object.entries(SHIPS).map(([n,l])=>{const d=p.sunk.includes(n);return `<li class="${d?'sunk':''}"><span>${n}</span><svg viewBox="0 0 500 100" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${art(n)}</svg><span>${d?'Sunk':l+' long'}</span></li>`}).join('');
@@ -295,7 +299,7 @@ function fire(x,byBot){
   if(g.winner!==null)return say('Game over. Start a new game to play again.');
   if(g.pending||(mode==='cpu'&&g.turn===1&&!byBot))return;
   if(p.shots.includes(x))return say('You already guessed that!');
-  if(byBot)g.peeked=true;
+  if(byBot)g.peeked=true;else cannonNow();
   p.shots.push(x);if(mode!=='cpu'||!byBot)cur=x;
   let v=G();const r=result(v,g.turn,x),who=mode==='solo'?(byBot?'Auto-play':'You'):p.name;
   let t=`${who} ${r.text}`;g.log.push([t,r.hit]);
@@ -347,6 +351,12 @@ function boom(c,out,t,size=1){
   const thump=c.createOscillator();thump.frequency.setValueAtTime(130,t);thump.frequency.exponentialRampToValueAtTime(32,t+.6);
   thump.connect(fade(c,t,1.2*size,.9)).connect(out);thump.start(t);thump.stop(t+1);
 }
+function cannon(c,out,t){ // the gun going off: a short, dull thud
+  const puff=noise(c,.5),lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(1100,t);lp.frequency.exponentialRampToValueAtTime(160,t+.3);
+  puff.connect(lp).connect(fade(c,t,1.1,.38)).connect(out);puff.start(t);
+  const kick=c.createOscillator();kick.frequency.setValueAtTime(170,t);kick.frequency.exponentialRampToValueAtTime(48,t+.16);
+  kick.connect(fade(c,t,.9,.3)).connect(out);kick.start(t);kick.stop(t+.35);
+}
 function ping(c,out,t){
   [[0,.08],[.42,.03],[.84,.012]].forEach(([d,v])=>{ // the ping and two fading echoes
     const o=c.createOscillator();o.type='sine';o.frequency.setValueAtTime(1480,t+d);o.frequency.exponentialRampToValueAtTime(1400,t+d+1.1);
@@ -357,24 +367,31 @@ function speaker(c){const k=c.createDynamicsCompressor();k.threshold.value=-8;k.
   const g=c.createGain(),w=c.createWaveShaper();g.gain.value=.4; // rounds off the loudest peaks, so big explosions don't crackle
   w.curve=Float32Array.from({length:1025},(_,i)=>Math.tanh(4*(i/512-1)));k.connect(g).connect(w).connect(c.destination);return k}
 /*end sfx*/
-let audio=null,out=null,sound=true,pinged=0;
+let audio=null,out=null,sound=true,pinged=0,fired=-9;
 try{sound=localStorage.getItem('battleship-sound')!=='off'}catch{}
 function wake(){ // browsers only allow sound after a tap, click or key
   if(!sound)return;
   try{if(!audio){audio=new (window.AudioContext||window.webkitAudioContext)();out=speaker(audio)}if(audio.state!=='running')audio.resume()}catch{}
 }
 const canHear=()=>sound&&audio&&audio.state==='running'&&!document.hidden;
-function boomNow(sank){
-  if(!canHear())return;const t=audio.currentTime+.01;boom(audio,out,t);
+function cannonNow(){if(canHear()){fired=audio.currentTime;cannon(audio,out,fired+.01)}}
+function boomNow(sank){ // after your own shot, the explosion follows the gun
+  if(!canHear())return;const t=Math.max(audio.currentTime+.01,fired+.4);boom(audio,out,t);
   if(sank){boom(audio,out,t+.28,.8);boom(audio,out,t+.62,1)}
 }
-function playing(){const g=G();return !!g&&g.winner===null&&!$('start').open&&(mode!=='net'||g.players.length===g.size)}
-setInterval(()=>{if(canHear()&&playing()&&Date.now()-pinged>5000){pinged=Date.now();ping(audio,out,audio.currentTime+.01)}},500);
+function waiting(){ // the game is under way and someone else is taking their turn
+  const g=G();if(!g||g.winner!==null||$('start').open)return false;
+  return mode==='net'?g.players.length===g.size&&g.turn!==g.you:mode==='cpu'&&(g.turn===1||g.pending);
+}
+setInterval(()=>{
+  if(!waiting())pinged=Date.now()-3500; // so the first ping comes shortly after the wait begins
+  else if(canHear()&&Date.now()-pinged>5000){pinged=Date.now();ping(audio,out,audio.currentTime+.01)}
+},250);
 for(const e of ['click','keydown','touchend'])addEventListener(e,wake,true);
 function showSound(){$('sound').setAttribute('aria-pressed',sound);$('sound').querySelector('span').textContent=sound?'Sound on':'Sound off'}
 $('sound').onclick=()=>{
   sound=!sound;try{localStorage.setItem('battleship-sound',sound?'on':'off')}catch{}
-  if(sound){pinged=0;wake()}else if(audio){audio.close();audio=null} // closing cuts off anything still playing
+  if(sound)wake();else if(audio){audio.close();audio=null;fired=-9} // closing cuts off anything still playing
   showSound();
 };
 showSound();
@@ -632,7 +649,7 @@ async function netFire(x){
   if(!net||!net.v)return;
   if(!canFire())return hold?0:prompt();
   if(net.v.players[net.v.you].shots.includes(x))return say('You already guessed that!');
-  net.busy=true;cur=x;
+  net.busy=true;cur=x;cannonNow();
   try{const v=await call('fire',{cell:x});if(!net)return;net.busy=false;got(v)}catch(e){if(!net)return;net.busy=false;oops(e);draw()}
 }
 async function leave(){
