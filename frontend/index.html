@@ -80,9 +80,9 @@ main:has(#own:not([hidden])) .board{max-width:min(680px,calc(100vh - 324px))}
 </style>
 <dialog id="start" aria-labelledby="start-h">
 <h2 id="start-h">Battleship</h2>
-<div id="lobby"><p id="hello">2 to 6 players, each on their own phone or laptop.</p>
+<div id="lobby"><p id="hello">Play the computer, or 2 to 6 players each on their own phone or laptop.</p>
 <label>Your name<input id="me" maxlength="16" autocomplete="off" placeholder="Name"></label>
-<div id="hostbox"><label>How many players<select id="size"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select></label>
+<div id="hostbox"><label>How many players<select id="size"><option value="1">1 (play the computer)</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select></label>
 <button type="button" class="btn fire" id="host">Start a game</button>
 <p class="or">Got a code from someone?</p></div>
 <form id="joinf"><label id="codebox">Game code<input id="join" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABCDE"></label><button class="btn" id="joingo">Join game</button></form>
@@ -685,7 +685,12 @@ async function enter(button,work){ // start or join, with the button showing pro
   try{await work();history.replaceState(null,'',location.pathname+location.search);invited('')}catch(e){$('err').textContent=e.message}
   button.textContent=t;$('host').disabled=$('joingo').disabled=false;
 }
-const hostGame=()=>enter($('host'),async()=>{
+function alone(){ // one player: straight to the computer, no invite needed
+  const n=$('me').value.trim();if(n){$('you').value=n;try{localStorage.setItem('battleship-name',n)}catch{}}
+  $('err').textContent='';$('start').close();setMode('cpu');if(games.cpu.winner!==null)start();
+}
+const sized=()=>{$('host').textContent=$('size').value==='1'?'Play the computer':'Start a game'};
+const hostGame=()=>$('size').value==='1'?alone():enter($('host'),async()=>{
   const code=newCode();copyLink(code); // copy during the click itself, or browsers refuse
   await listen(code);
   room={code,size:+$('size').value,players:[],on:false,turn:0,winner:null,seq:0};
@@ -696,7 +701,7 @@ const joinGame=()=>enter($('joingo'),async()=>{
   try{seat(await call('join',{code,name:$('me').value}),false)}catch(e){invited('');$('join').value=code;throw e} // show every choice again
 });
 function invited(code){$('start').classList.toggle('inv',!!code);$('join').value=code;$('joingo').classList.toggle('fire',!!code);
-  $('hello').textContent=code?`You're invited to game ${code}. Type your name and join.`:'2 to 6 players, each on their own phone or laptop. Start a game to get a link to send them.'}
+  $('hello').textContent=code?`You're invited to game ${code}. Type your name and join.`:'Play the computer, or 2 to 6 players each on their own phone or laptop.'}
 let copied='';
 async function copyLink(code){
   copied='';
@@ -762,7 +767,7 @@ $('own').onclick=()=>{own=!own;draw();if(own){const q=G().players[fleetAt(G())];
 $('new').onclick=start;
 $('peek').onclick=()=>{const s=games.solo;s.peek=!s.peek;if(s.peek&&s.winner===null)s.peeked=true;draw()};
 $('bot').onclick=()=>{if(games.solo.winner!==null)start();games.solo.bot=!games.solo.bot;draw();loop()};
-$('host').onclick=hostGame;
+$('host').onclick=hostGame;$('size').onchange=sized;sized();
 $('joinf').addEventListener('submit',e=>{e.preventDefault();joinGame()});
 $('chatf').addEventListener('submit',e=>{
   e.preventDefault();const t=$('words').value.trim();if(!t||!net)return;$('words').value='';
